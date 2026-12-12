@@ -1,0 +1,32 @@
+name: ci
+on:
+  push:
+  pull_request:
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - id: yselo
+        uses: ./
+        with:
+          path: worker/src
+      - run: echo "worker/src score ${{ steps.yselo.outputs.score }}"
+      - run: node cli/bin/yselo.mjs contracts --json > /dev/null
+
+  contracts:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: contracts
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm ci
+      - run: |
+          npx hardhat node --config hardhat.config.cjs > /tmp/node.log 2>&1 &
+          for i in $(seq 1 30); do curl -s -X POST -H 'content-type: application/json' --data '{"jsonrpc":"2.0","id":1,"method":"eth_chainId"}' http://127.0.0.1:8545 && break; sleep 1; done
+      - run: npm test

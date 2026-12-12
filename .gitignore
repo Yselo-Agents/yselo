@@ -1,0 +1,8 @@
+node_modules/
+.wrangler/
+.dev.vars
+.env
+data/
+cli/lib/
+contracts/test/build/
+*.sarif

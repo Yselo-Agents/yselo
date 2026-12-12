@@ -1,0 +1,40 @@
+{
+  "name": "yselo",
+  "version": "0.1.0",
+  "description": "Find the cryptography quantum computers break: signatures, JWT, key exchange, certificates and EVM signing in JS, TS, Go, Python and Solidity.",
+  "type": "module",
+  "bin": {
+    "yselo": "bin/yselo.mjs"
+  },
+  "files": [
+    "bin",
+    "lib"
+  ],
+  "scripts": {
+    "prepack": "node sync-core.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": [
+    "post-quantum",
+    "pqc",
+    "cryptography",
+    "ml-dsa",
+    "ml-kem",
+    "jwt",
+    "ecdsa",
+    "cbom",
+    "security",
+    "scanner"
+  ],
+  "homepage": "https://yselo.com",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Yselo-Agents/yselo.git",
+    "directory": "cli"
+  },
+  "bugs": "https://github.com/Yselo-Agents/yselo/issues",
+  "license": "MIT",
+  "author": "Yselo <dev@yselo.com>"
+}

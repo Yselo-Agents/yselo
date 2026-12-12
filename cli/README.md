@@ -1,0 +1,39 @@
+# yselo
+
+Find the cryptography quantum computers break. `yselo` reads JS, TS, Go, Python and Solidity for signatures (ECDSA, RSA, Ed25519), JWT algorithms, ECDH and RSA key transport, P-256 certificates and EVM signing (`ecrecover`, EIP-712, permit), and scores the code from 0 to 100 for post-quantum readiness.
+
+```sh
+npx yselo                          # scan the current directory
+npx yselo ./packages/auth          # scan a directory
+npx yselo panva/jose               # scan a public GitHub repo on yselo.com
+npx yselo --lockfile package-lock.json
+```
+
+## CI
+
+```sh
+npx yselo --min-score 50 --sarif yselo.sarif
+```
+
+Exits with code 1 when the score is below `--min-score`. The SARIF file uploads to GitHub code scanning. The repository root also ships a GitHub Action:
+
+```yaml
+- uses: Yselo-Agents/yselo@v0
+  with:
+    min-score: 50
+```
+
+## Score
+
+| Score | Band |
+|---|---|
+| 80–100 | Ready |
+| 50–79 | Partial |
+| 20–49 | Heavy |
+| 0–19 | Exposed |
+
+Classical findings lower the score on a log scale; ML-DSA, ML-KEM, SLH-DSA and Falcon usage raises it. The formula and every rule: [yselo.com/methodology](https://yselo.com/methodology).
+
+Local scans never leave your machine. Repo and lockfile scans run on yselo.com and get a shareable report with a CycloneDX CBOM.
+
+MIT

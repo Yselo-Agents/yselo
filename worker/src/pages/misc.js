@@ -1,0 +1,275 @@
+import { RULES, FAMILIES, SEVERITY_WEIGHT } from '../../../core/rules.mjs';
+import { CONFIG, isLaunched } from '../config.js';
+import { page } from '../layout.js';
+import { caption, pager, ruleTitle, scoreChip, SEV_LABEL } from '../components.js';
+import { BANDS, fixTargets, liveStats } from '../db.js';
+import { esc, fmtCompact, fmtDate, fmtInt, pkgPath, stripSvg } from '../lib.js';
+import { bountyState, fmtUnits, BOUNTY_STATUS, CLAIM_STATUS } from '../chain.js';
+
+const short = (a) => `${a.slice(0, 6)}…${a.slice(-4)}`;
+const addrLink = (a) => `<a class="mono" href="${CONFIG.explorer}/address/${esc(a)}" rel="noopener">${short(esc(a))}</a>`;
+
+function bountyTarget(t) {
+  const m = /^npm:((?:@[^/#\s]+\/)?[^#\s]+)(?:#(.+))?$/.exec(t);
+  if (!m) return esc(t);
+  return `<a href="${pkgPath(m[1])}">${esc(m[1])}</a>${m[2] ? ` <span class="muted">${esc(ruleTitle(m[2]))}</span>` : ''}`;
+}
+
+async function bountyBoard() {
+  let s;
+  try { s = await bountyState(); } catch { return ''; }
+  if (!s) return '';
+  const addr = CONFIG.contracts.YseloBounties;
+  const open = s.bounties.filter((b) => b.status === 1);
+  const bountyRows = s.bounties
+    .map((b) => `<tr><td class="mono">${b.id}</td><td>${bountyTarget(b.target)}</td><td class="num">${fmtUnits(b.amount)} ETH</td><td>${fmtDate(new Date(b.deadline * 1000).toISOString())}</td><td>${BOUNTY_STATUS[b.status]}</td></tr>`)
+    .join('');
+  const claimRows = s.claims
+    .map((c) => `<tr><td class="mono">${c.id}</td><td class="mono">${c.bountyId}</td><td>${addrLink(c.solver)}</td><td class="num">${fmtUnits(c.stake, 18, 0)}</td><td>${CLAIM_STATUS[c.status]}</td></tr>`)
+    .join('');
+  return `
+<section class="wrap block" id="bounties">
+  <h2 class="h2">Bounties</h2>
+  <p class="lede">Sponsors lock ETH in <a href="${CONFIG.explorer}/address/${esc(addr)}" rel="noopener">YseloBounties</a> against a fix in a package from the list below. A solver stakes $${CONFIG.ticker} to claim it and links the pull request. A merged fix pays the bounty and returns the stake; spam sends the stake to 0x…dEaD.</p>
+  <dl class="facts">
+    <div><dt>Open</dt><dd>${fmtInt(open.length)}</dd></div>
+    <div><dt>Paid to solvers</dt><dd>${fmtUnits(s.totalPaid)} ETH</dd></div>
+    <div><dt>Claim stake</dt><dd>${fmtUnits(s.baseStake, 18, 0)} $${CONFIG.ticker}</dd></div>
+    <div><dt>Stake burned for spam</dt><dd>${fmtUnits(s.totalSlashed, 18, 0)}</dd></div>
+  </dl>
+  ${s.bounties.length ? `<table class="pkgs"><thead><tr><th>#</th><th>Target</th><th class="num">Bounty</th><th>Deadline</th><th>Status</th></tr></thead><tbody>${bountyRows}</tbody></table>` : '<p class="muted">The first bounties are being funded.</p>'}
+  ${s.claims.length ? `<h3 class="h3">Claims</h3><table class="pkgs"><thead><tr><th>#</th><th>Bounty</th><th>Solver</th><th class="num">Stake</th><th>Verdict</th></tr></thead><tbody>${claimRows}</tbody></table>` : ''}
+  <p class="small muted">To claim: approve the stake to the contract, then call <code>claim(bountyId, pullRequestUrl)</code>. Each merged fix lowers your next stake by 10%, down to 25% of the base. Verdicts are recorded by the attester ${addrLink(s.attester)} with the GitHub URL they were read from.</p>
+</section>`;
+}
+
+export async function targetsPage(env, url) {
+  const pageNo = Math.max(1, parseInt(url.searchParams.get('page') || '1', 10) || 1);
+  const per = 40;
+  const [{ total, rows }, board] = await Promise.all([fixTargets(env.DB, per, (pageNo - 1) * per), pageNo === 1 ? bountyBoard() : '']);
+  const list = rows
+    .map(
+      (t, i) => `<li>
+  <span class="n">${String((pageNo - 1) * per + i + 1).padStart(3, '0')}</span>
+  <a class="pkg" href="${pkgPath(t.name)}">${esc(t.name)}</a>
+  <span class="worst">${esc(ruleTitle(t.worst))}</span>
+  <span class="dl">${fmtCompact(t.weekly)}/wk</span>
+  <span class="dl">${t.classical} sites</span>
+  ${scoreChip(t.score)}
+</li>`
+    )
+    .join('');
+  const body = `
+<section class="wrap page-head">
+  <p class="plate-no">Fix targets</p>
+  <h1>Where one fix moves the most code.</h1>
+  <p class="lede">Every indexed package scoring under 80, ranked by weighted classical call sites, distance from a full score and weekly downloads. Open a package for exact files, lines and the migration path for each finding.</p>
+</section>
+${board}
+<section class="wrap block">
+  <figure>
+    <ol class="ruled targets">${list}</ol>
+    ${caption(1, `${fmtInt(total)} fix targets. Rank = classical sites × (1 − score/100) × (1 + log₁₀ weekly downloads).`)}
+  </figure>
+  ${pager('/bounties', pageNo, total, per)}
+</section>
+<section class="wrap block lifecycle">
+  <h2 class="h2">From finding to merged fix</h2>
+  <ol class="stations">
+    <li><span>01</span><h3>Finding</h3><p>The scanner records the file, line, primitive and migration path.</p></li>
+    <li><span>02</span><h3>Maintainer opt-in</h3><p>Work starts on an issue the maintainer has accepted. Nothing is sent cold.</p></li>
+    <li><span>03</span><h3>Pull request</h3><p>A hybrid change, small enough to review in one sitting.</p></li>
+    <li><span>04</span><h3>CI proof</h3><p>Round-trip and backward-compatibility tests run in the project's own CI.</p></li>
+    <li><span>05</span><h3>Merged</h3><p>The next rescan raises the package score and every dependent's.</p></li>
+  </ol>
+</section>`;
+  return page({
+    title: 'Fix targets',
+    description: `${fmtInt(total)} npm packages ranked by how much classical cryptography a single fix would remove from the ecosystem.`,
+    path: '/bounties',
+    active: '/bounties',
+    body,
+  });
+}
+
+async function tokenUse() {
+  const b = CONFIG.contracts.YseloBounties;
+  if (!b) return '';
+  let s = null;
+  try { s = await bountyState(); } catch {}
+  const f = CONFIG.contracts.YseloFeeBurner;
+  return `
+<section class="wrap block">
+  <h2 class="h2">What $${CONFIG.ticker} does</h2>
+  <ol class="stations">
+    <li><span>01</span><h3>Stake to claim</h3><p>Claiming a fix bounty locks ${s ? fmtUnits(s.baseStake, 18, 0) : 'a fixed amount of'} $${CONFIG.ticker} in <a href="${CONFIG.explorer}/address/${esc(b)}" rel="noopener">YseloBounties</a> until the pull request gets a verdict.</p></li>
+    <li><span>02</span><h3>Merged pays</h3><p>The solver receives the sponsor's ETH and the stake back. Each merged fix lowers the next stake by 10%, down to 25%.</p></li>
+    <li><span>03</span><h3>Spam burns</h3><p>A pull request marked spam sends its stake to 0x…dEaD, and that solver's next stake is 50% higher.</p></li>
+    ${f ? `<li><span>04</span><h3>Fees buy and burn</h3><p>Creator fees and 5% of every paid bounty go to <a href="${CONFIG.explorer}/address/${esc(f)}" rel="noopener">YseloFeeBurner</a>. Once an hour anyone can call <code>run()</code>: 30% buys $${CONFIG.ticker} in its pool and burns it.</p></li>` : ''}
+  </ol>
+  ${s && f ? `<dl class="facts"><div><dt>Burned by fees</dt><dd>${fmtUnits(s.burned, 18, 0)}</dd></div><div><dt>ETH spent on burns</dt><dd>${fmtUnits(s.burnEth)}</dd></div><div><dt>Burn runs</dt><dd>${fmtInt(s.burnRuns)}</dd></div><div><dt>Burned for spam</dt><dd>${fmtUnits(s.totalSlashed, 18, 0)}</dd></div></dl>` : ''}
+</section>`;
+}
+
+export async function tokenPage() {
+  const launched = isLaunched();
+  const contracts = Object.entries(CONFIG.contracts);
+  const use = await tokenUse();
+  const body = `
+<section class="wrap page-head">
+  <p class="plate-no">Token</p>
+  <h1>$${CONFIG.ticker}</h1>
+  <p class="lede">The Yselo network token on ${CONFIG.chainName} (chain ${CONFIG.chainId}).</p>
+</section>
+<section class="wrap block">
+  <table class="kv">
+    <tbody>
+      <tr><th scope="row">Contract</th><td><code class="ca" data-ca="${CONFIG.ca}">${CONFIG.ca}</code> <button class="copy" type="button" data-copy="${CONFIG.ca}">Copy</button></td></tr>
+      <tr><th scope="row">Chain</th><td>${CONFIG.chainName} · ${CONFIG.chainId}</td></tr>
+      <tr><th scope="row">Explorer</th><td><a href="${CONFIG.explorer}/token/${CONFIG.ca}" rel="noopener">${CONFIG.explorer.replace('https://', '')}</a></td></tr>
+      <tr><th scope="row">Market</th><td><a href="${CONFIG.pons}" rel="noopener">Pons</a></td></tr>
+      ${CONFIG.links.x ? `<tr><th scope="row">X</th><td><a href="${esc(CONFIG.links.x)}" rel="noopener">@${esc(CONFIG.links.x.split('/').pop())}</a></td></tr>` : ''}
+      ${contracts.map(([name, addr]) => `<tr><th scope="row">${esc(name)}</th><td><a href="${CONFIG.explorer}/address/${esc(addr)}" rel="noopener"><code>${esc(addr)}</code></a> · <a href="https://repo.sourcify.dev/${CONFIG.chainId}/${esc(addr)}" rel="noopener">Sourcify</a></td></tr>`).join('')}
+    </tbody>
+  </table>
+  ${launched ? '' : '<p class="muted small">Address appears here at launch.</p>'}
+</section>${use}`;
+  return page({ title: 'Token', description: `$${CONFIG.ticker} on ${CONFIG.chainName}.`, path: '/token', active: '/token', body });
+}
+
+export async function docsPage(env) {
+  const stats = await liveStats(env.DB);
+  const ruleRows = RULES.map(
+    (r) => `<tr><td class="mono">${r.id}</td><td>${esc(r.title)}</td><td>${esc(FAMILIES[r.family])}</td><td>${SEV_LABEL[r.severity]}</td></tr>`
+  ).join('');
+  const ep = (method, path, desc, example) =>
+    `<div class="endpoint"><p><span class="method">${method}</span> <code>${esc(path)}</code></p><p>${desc}</p>${example ? `<pre><code>${esc(example)}</code></pre>` : ''}</div>`;
+  const npm = CONFIG.links.npm;
+  const gh = CONFIG.links.github;
+  const body = `
+<div class="wrap docs">
+  <aside class="docs-nav" aria-label="Docs">
+    <a href="#start">Quick start</a>
+    ${npm ? '<a href="#cli">CLI</a>' : ''}
+    ${gh ? '<a href="#action">GitHub Action</a>' : ''}
+    <a href="#api">HTTP API</a>
+    <a href="#badge">README badge</a>
+    <a href="#rules">Rules reference</a>
+    <a href="#score">Score</a>
+  </aside>
+  <article class="docs-body">
+    <p class="plate-no">Docs</p>
+    <h1>Using Yselo</h1>
+    <section id="start">
+      <h2>Quick start</h2>
+      <p>Paste a public GitHub repository on <a href="/scan">Scan</a>, or upload a lockfile to match your dependencies against the ${fmtInt(stats.count)}-package index. Every report has a permanent URL and a JSON and CycloneDX CBOM export.</p>
+    </section>
+    ${npm ? `<section id="cli"><h2>CLI</h2>
+      <p>Local scans run on your machine with the same rules as the index; nothing is uploaded. <a href="${esc(npm)}" rel="noopener">yselo on npm</a>, no dependencies.</p>
+      <pre><code>npx yselo                         # current directory
+npx yselo ./packages/auth
+npx yselo panva/jose              # public GitHub repo, report on yselo.com
+npx yselo --lockfile package-lock.json
+npx yselo --min-score 50 --sarif yselo.sarif   # CI: exit 1 below 50</code></pre>
+    </section>` : ''}
+    ${gh ? `<section id="action"><h2>GitHub Action</h2>
+      <pre><code>- uses: Yselo-Agents/yselo@v0
+  with:
+    min-score: 50          # fail the job below this score
+    upload-sarif: true     # findings in the Security tab</code></pre>
+      <p>The step writes the score to the job summary and exposes it as <code>steps.&lt;id&gt;.outputs.score</code>. Source: <a href="${esc(gh)}" rel="noopener">${esc(gh.replace('https://', ''))}</a>.</p>
+    </section>` : ''}
+    <section id="api">
+      <h2>HTTP API</h2>
+      <p>No key required. Responses are JSON with CORS enabled.</p>
+      ${ep('GET', '/api/field', 'Every indexed package in rank order with its score. Add <code>?date=YYYY-MM-DD</code> for a past snapshot.', 'curl https://yselo.com/api/field')}
+      ${ep('GET', '/api/packages', 'Paginated index. Parameters: <code>page</code>, <code>sort</code> (rank, score, -score, downloads, name), <code>band</code>, <code>family</code>, <code>q</code>.', 'curl "https://yselo.com/api/packages?band=exposed&sort=downloads"')}
+      ${ep('GET', '/api/package/:name', 'One package with findings, samples, dependencies and history.', 'curl https://yselo.com/api/package/jsonwebtoken')}
+      ${ep('POST', '/api/scan', 'Scan a public GitHub repository. Body: <code>{"repo":"github.com/owner/repo"}</code>. Returns the report id and result.', `curl -X POST https://yselo.com/api/scan -H 'content-type: application/json' -d '{"repo":"github.com/panva/jose"}'`)}
+      ${ep('POST', '/api/scan/lockfile', 'Match a lockfile against the index. Body: the raw file; set <code>x-filename</code> to its name.', `curl -X POST https://yselo.com/api/scan/lockfile -H 'x-filename: package-lock.json' --data-binary @package-lock.json`)}
+      ${ep('GET', '/api/scan/:id', 'A stored report. <code>/api/scan/:id/cbom.json</code> returns it as CycloneDX 1.6.', '')}
+      ${ep('GET', '/api/snapshot.json · /api/snapshot.csv', 'The full current index.', '')}
+    </section>
+    <section id="badge">
+      <h2>README badge</h2>
+      <pre><code>[![Yselo readiness](https://yselo.com/badge/npm/&lt;package&gt;.svg)](https://yselo.com/p/npm/&lt;package&gt;)</code></pre>
+    </section>
+    <section id="rules">
+      <h2>Rules reference</h2>
+      <p>${RULES.length} rules. Classical rules lower the score; post-quantum rules raise it.</p>
+      <table class="pkgs"><thead><tr><th scope="col">Id</th><th scope="col">Detects</th><th scope="col">Family</th><th scope="col">Severity</th></tr></thead><tbody>${ruleRows}</tbody></table>
+    </section>
+    <section id="score">
+      <h2>Score</h2>
+      <p>Scores run from 0 to 100. The formula, bands and update cadence are on <a href="/methodology">Methodology</a>.</p>
+    </section>
+  </article>
+</div>`;
+  return page({ title: 'Docs', description: 'Yselo HTTP API, README badge and rules reference.', path: '/docs', active: '/docs', body });
+}
+
+export async function methodologyPage(env) {
+  const stats = await liveStats(env.DB);
+  const curve = Array.from({ length: 64 }, (_, c) => Math.round(100 - Math.min(100, 18 * Math.log2(1 + c))));
+  const body = `
+<article class="wrap prose">
+  <p class="plate-no">Methodology</p>
+  <h1>How the index is built</h1>
+
+  <h2>1. Which packages</h2>
+  <p>Candidates come from the npm registry search for keywords around signatures, key exchange, authentication, certificates and web3 (jwt, jose, webauthn, ecdsa, secp256k1, x509, ethereum, wallet, eip712 and about 80 more). They are ordered by weekly downloads and scanned from the top. A package enters the index only if its published tarball contains at least one rule match; the rest are skipped. The current index holds ${fmtInt(stats.count)} packages.</p>
+
+  <h2>2. What is read</h2>
+  <p>The published tarball of the latest version: JavaScript, TypeScript, Solidity, Python, Go and Rust sources up to 1.5 MB per file. Tests, examples, docs, benchmarks, fixtures, type declarations and source maps are skipped. A repository scan reads the same file types from the default branch.</p>
+
+  <h2>3. Rules</h2>
+  <p>${RULES.length} pattern rules in six families: ${Object.values(FAMILIES).join(', ')}. A match is a reference to the primitive in shipped code; it shows that the code can use it, not that every install reaches it. Each rule is counted at most three times per file, and identical lines repeated across build outputs (CommonJS, ESM, bundles) are counted once.</p>
+
+  <h2>4. Score</h2>
+  <p>Each classical match is weighted by severity: ${Object.entries(SEVERITY_WEIGHT).map(([k, v]) => `${SEV_LABEL[k].toLowerCase()} ${v}`).join(', ')}. Key exchange is critical because traffic recorded today can be decrypted once a large quantum computer exists. Each post-quantum match weighs 3.</p>
+  <pre class="formula"><code>C = Σ classical weights      P = Σ post-quantum weights
+surface = 100 − min(100, 18 · log₂(1 + C))
+share   = P / (P + C)
+score   = round(surface · (1 − share) + 100 · share)</code></pre>
+  <figure>
+    ${stripSvg(curve, { height: 36, gap: 1, label: 'Score for 0 to 63 weighted classical matches with no post-quantum code' })}
+    ${caption(1, 'Score with no post-quantum code, for 0 to 63 weighted classical matches. One medium match gives 82; thirty-one give 10.')}
+  </figure>
+
+  <h2>5. Bands</h2>
+  <table class="kv"><tbody>${BANDS.map((b) => `<tr><th scope="row">${b[1]}</th><td>${b[2]}–${b[3]}</td></tr>`).join('')}</tbody></table>
+
+  <h2>6. Updates</h2>
+  <p>Every 15 minutes the twenty least recently checked packages are compared with the registry; a new version is rescanned at once. At 00:05 UTC each day, all scores are frozen into that day's snapshot, which feeds the history strips and the day control on the index.</p>
+
+  <h2>7. Fix targets</h2>
+  <p>Packages scoring under 80 are ranked by C × (1 − score/100) × (1 + log₁₀ weekly downloads): the classical surface still to migrate, scaled by how many installs carry it.</p>
+</article>`;
+  return page({ title: 'Methodology', description: 'How the Yselo Readiness Index selects packages, applies rules and computes the 0–100 score.', path: '/methodology', active: '', body });
+}
+
+export function changelogPage() {
+  const entries = [
+    ['2026-12-12', 'Index v1', 'First snapshot of the npm Readiness Index; repository and lockfile scanning; CycloneDX CBOM export; README badges; HTTP API.'],
+  ];
+  const body = `
+<article class="wrap prose">
+  <p class="plate-no">Changelog</p>
+  <h1>Changelog</h1>
+  <ol class="ruled log">${entries.map(([d, t, s]) => `<li><time datetime="${d}">${fmtDate(d)}</time><div><h2 class="h3">${esc(t)}</h2><p>${esc(s)}</p></div></li>`).join('')}</ol>
+</article>`;
+  return page({ title: 'Changelog', description: 'Changes to the Yselo scanner, rules and index.', path: '/changelog', active: '', body });
+}
+
+export function notFoundPage(path) {
+  const body = `
+<section class="wrap nf">
+  <figure>
+    <svg class="nf-stripe" viewBox="0 0 10 200" preserveAspectRatio="none" aria-hidden="true"><rect width="10" height="200" fill="#C9D3DD"/></svg>
+    ${caption(0, 'nothing indexed at this address.')}
+  </figure>
+  <p><span class="mono">${esc(path)}</span></p>
+  <p><a class="more" href="/index">Open the index</a></p>
+</section>`;
+  return page({ title: 'Not found', description: 'Nothing indexed at this address.', path, active: '', body });
+}

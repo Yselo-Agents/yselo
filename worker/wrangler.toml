@@ -1,0 +1,28 @@
+name = "yselo"
+main = "src/index.js"
+compatibility_date = "2026-12-08"
+workers_dev = true
+preview_urls = false
+routes = [
+  { pattern = "yselo.com", custom_domain = true },
+  { pattern = "www.yselo.com", custom_domain = true },
+]
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+run_worker_first = false
+
+[[d1_databases]]
+binding = "DB"
+database_name = "yselo"
+database_id = "915f89bf-d995-4b95-9a5f-641589f3552a"
+
+[triggers]
+crons = ["*/15 * * * *", "5 0 * * *"]
+
+[vars]
+SITE_URL = "https://yselo.com"
+
+[observability]
+enabled = true

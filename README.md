@@ -1,0 +1,82 @@
+# Yselo
+
+Post-quantum readiness for open source. [yselo.com](https://yselo.com)
+
+Yselo reads code for the cryptography a large quantum computer breaks: ECDSA, RSA and Ed25519 signatures, ES256 / RS256 / EdDSA JWT, ECDH and RSA key transport, P-256 certificates, and EVM signing (`ecrecover`, EIP-712, permit). It scores every package from 0 to 100, keeps a daily index of the npm packages that sign, verify or exchange keys, and ranks the fixes that remove the most classical cryptography from the ecosystem.
+
+## Use it
+
+```sh
+npx yselo                          # scan the current directory, locally
+npx yselo panva/jose               # scan a public GitHub repo, report on yselo.com
+npx yselo --lockfile package-lock.json
+npx yselo --min-score 50 --sarif yselo.sarif
+```
+
+```yaml
+# .github/workflows/pq.yml
+- uses: Yselo-Agents/yselo@v0
+  with:
+    min-score: 50
+    upload-sarif: true
+```
+
+README badge for any indexed package:
+
+```md
+[![Yselo readiness](https://yselo.com/badge/npm/jsonwebtoken.svg)](https://yselo.com/p/npm/jsonwebtoken)
+```
+
+HTTP API (no key): [yselo.com/docs](https://yselo.com/docs#api).
+
+## Layout
+
+| Path | What |
+|---|---|
+| `core/` | Rule set, scanner and streaming tar.gz reader. Shared by the CLI, the crawler and the Worker. |
+| `cli/` | The `yselo` npm package. No dependencies. |
+| `action.yml` | GitHub Action: score, job summary, optional SARIF upload, fail below `min-score`. |
+| `crawler/` | Builds the npm index: candidate search, tarball scan, dependency graph, snapshot. |
+| `worker/` | Cloudflare Worker + D1 behind yselo.com: pages, API, repo and lockfile scans, badges, CycloneDX CBOM, 15-minute rescans and daily history. |
+| `contracts/` | `YseloBounties` and `YseloFeeBurner` for Robinhood Chain, with tests. |
+
+## Score
+
+```
+C = Σ classical weights (critical 4, high 3, medium 2)     P = 3 × post-quantum matches
+surface = 100 − min(100, 18 · log₂(1 + C))
+score   = round(surface · (1 − P/(P+C)) + 100 · P/(P+C))
+```
+
+80–100 ready · 50–79 partial · 20–49 heavy · 0–19 exposed. Details: [yselo.com/methodology](https://yselo.com/methodology).
+
+## Bounties
+
+`YseloBounties` holds sponsor ETH against a fix in an indexed package. A solver stakes $YSELO to claim a bounty and links the pull request; the attester reads the pull request on GitHub and records the verdict onchain with the URL it came from.
+
+| Verdict | Solver | Stake |
+|---|---|---|
+| Merged | bounty minus 5% | returned, next stake −10% (floor 25%) |
+| Rejected | — | returned |
+| Spam | — | sent to `0x…dEaD`, next stake +50% |
+
+Unanswered claims can be withdrawn after 30 days; sponsors can take unpaid ETH back after the deadline. The 5% fee and the token's creator fees go to `YseloFeeBurner`, where anyone can call `run()` once an hour: 30% buys $YSELO in its Uniswap v4 pool and burns it.
+
+```sh
+cd contracts && npm install
+npm run node          # terminal 1
+npm test              # terminal 2
+```
+
+## Deployed
+
+Contract addresses are in `deployments.json` once deployed, verified on Sourcify (chain 4663).
+
+## Local
+
+```sh
+node crawler/build-index.mjs && node crawler/to-sql.mjs > data/load.sql
+node worker/local-serve.mjs        # http://127.0.0.1:8794 (Node 22.5+, uses node:sqlite)
+```
+
+MIT

@@ -1,0 +1,54 @@
+name: Yselo post-quantum scan
+description: Find the cryptography quantum computers break and fail the build below a readiness score.
+author: Yselo
+branding:
+  icon: shield
+  color: blue
+
+inputs:
+  path:
+    description: Directory to scan
+    default: "."
+  min-score:
+    description: Fail when the score (0-100) is below this value. Empty means report only.
+    default: ""
+  sarif:
+    description: Where to write the SARIF report
+    default: yselo.sarif
+  upload-sarif:
+    description: Upload the SARIF file to GitHub code scanning (needs security-events write permission)
+    default: "false"
+
+outputs:
+  score:
+    description: Readiness score, empty when no cryptography was found
+    value: ${{ steps.scan.outputs.score }}
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v4
+      with:
+        node-version: 20
+    - id: scan
+      shell: bash
+      env:
+        INPUT_PATH: ${{ inputs.path }}
+        INPUT_MIN: ${{ inputs.min-score }}
+        INPUT_SARIF: ${{ inputs.sarif }}
+      run: |
+        node "$GITHUB_ACTION_PATH/cli/sync-core.mjs"
+        node "$GITHUB_ACTION_PATH/cli/bin/yselo.mjs" "$INPUT_PATH" --sarif "$INPUT_SARIF"
+        node "$GITHUB_ACTION_PATH/cli/bin/yselo.mjs" "$INPUT_PATH" --json > "$RUNNER_TEMP/yselo.json"
+        score=$(node -e "const r=require(process.argv[1]);process.stdout.write(r.score==null?'':String(r.score))" "$RUNNER_TEMP/yselo.json")
+        echo "score=$score" >> "$GITHUB_OUTPUT"
+        echo "### Yselo post-quantum readiness: ${score:-no findings}" >> "$GITHUB_STEP_SUMMARY"
+        if [ -n "$INPUT_MIN" ] && [ -n "$score" ] && [ "$score" -lt "$INPUT_MIN" ]; then
+          echo "::error::Yselo score $score is below min-score $INPUT_MIN"
+          exit 1
+        fi
+    - if: ${{ inputs.upload-sarif == 'true' }}
+      uses: github/codeql-action/upload-sarif@v3
+      with:
+        sarif_file: ${{ inputs.sarif }}
+        category: yselo

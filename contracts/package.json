@@ -1,0 +1,15 @@
+{
+  "name": "yselo-contracts",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "compile": "node compile.mjs",
+    "node": "hardhat node --config hardhat.config.cjs",
+    "test": "node test/bounties.test.mjs"
+  },
+  "devDependencies": {
+    "hardhat": "2.22.17",
+    "solc": "0.8.24",
+    "viem": "2.21.0"
+  }
+}
