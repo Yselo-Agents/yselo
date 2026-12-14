@@ -165,12 +165,12 @@ export async function docsPage(env) {
       <p>Paste a public GitHub repository on <a href="/scan">Scan</a>, or upload a lockfile to match your dependencies against the ${fmtInt(stats.count)}-package index. Every report has a permanent URL and a JSON and CycloneDX CBOM export.</p>
     </section>
     ${npm ? `<section id="cli"><h2>CLI</h2>
-      <p>Local scans run on your machine with the same rules as the index; nothing is uploaded. <a href="${esc(npm)}" rel="noopener">yselo on npm</a>, no dependencies.</p>
-      <pre><code>npx yselo                         # current directory
-npx yselo ./packages/auth
-npx yselo panva/jose              # public GitHub repo, report on yselo.com
-npx yselo --lockfile package-lock.json
-npx yselo --min-score 50 --sarif yselo.sarif   # CI: exit 1 below 50</code></pre>
+      <p>Local scans run on your machine with the same rules as the index; nothing is uploaded. <a href="${esc(npm)}" rel="noopener">yselo-cli on npm</a>, no dependencies.</p>
+      <pre><code>npx yselo-cli                         # current directory
+npx yselo-cli ./packages/auth
+npx yselo-cli panva/jose              # public GitHub repo, report on yselo.com
+npx yselo-cli --lockfile package-lock.json
+npx yselo-cli --min-score 50 --sarif yselo.sarif   # CI: exit 1 below 50</code></pre>
     </section>` : ''}
     ${gh ? `<section id="action"><h2>GitHub Action</h2>
       <pre><code>- uses: Yselo-Agents/yselo@v0

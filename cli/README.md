@@ -1,18 +1,20 @@
-# yselo
+# yselo-cli
+
+The command-line scanner for [Yselo](https://yselo.com). Run it with `npx yselo-cli`, or `npm i -g yselo-cli` for a `yselo` command.
 
 Find the cryptography quantum computers break. `yselo` reads JS, TS, Go, Python and Solidity for signatures (ECDSA, RSA, Ed25519), JWT algorithms, ECDH and RSA key transport, P-256 certificates and EVM signing (`ecrecover`, EIP-712, permit), and scores the code from 0 to 100 for post-quantum readiness.
 
 ```sh
-npx yselo                          # scan the current directory
-npx yselo ./packages/auth          # scan a directory
-npx yselo panva/jose               # scan a public GitHub repo on yselo.com
-npx yselo --lockfile package-lock.json
+npx yselo-cli                          # scan the current directory
+npx yselo-cli ./packages/auth          # scan a directory
+npx yselo-cli panva/jose               # scan a public GitHub repo on yselo.com
+npx yselo-cli --lockfile package-lock.json
 ```
 
 ## CI
 
 ```sh
-npx yselo --min-score 50 --sarif yselo.sarif
+npx yselo-cli --min-score 50 --sarif yselo.sarif
 ```
 
 Exits with code 1 when the score is below `--min-score`. The SARIF file uploads to GitHub code scanning. The repository root also ships a GitHub Action:

@@ -10,7 +10,7 @@ export const CONFIG = {
   links: {
     x: 'https://x.com/yselorobin',
     github: 'https://github.com/Yselo-Agents/yselo',
-    npm: null,
+    npm: 'https://www.npmjs.com/package/yselo-cli',
   },
   // name -> address; token page sections render only for configured contracts
   contracts: {

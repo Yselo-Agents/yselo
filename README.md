@@ -7,10 +7,10 @@ Yselo reads code for the cryptography a large quantum computer breaks: ECDSA, RS
 ## Use it
 
 ```sh
-npx yselo                          # scan the current directory, locally
-npx yselo panva/jose               # scan a public GitHub repo, report on yselo.com
-npx yselo --lockfile package-lock.json
-npx yselo --min-score 50 --sarif yselo.sarif
+npx yselo-cli                          # scan the current directory, locally
+npx yselo-cli panva/jose               # scan a public GitHub repo, report on yselo.com
+npx yselo-cli --lockfile package-lock.json
+npx yselo-cli --min-score 50 --sarif yselo.sarif
 ```
 
 ```yaml

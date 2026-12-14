@@ -1,5 +1,5 @@
 {
-  "name": "yselo",
+  "name": "yselo-cli",
   "version": "0.1.0",
   "description": "Find the cryptography quantum computers break: signatures, JWT, key exchange, certificates and EVM signing in JS, TS, Go, Python and Solidity.",
   "type": "module",
