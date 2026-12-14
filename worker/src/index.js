@@ -3,6 +3,7 @@ import { indexPage } from './pages/index-page.js';
 import { platePage, badgeSvg } from './pages/plate.js';
 import { scanPage, reportPage, cbom } from './pages/scan.js';
 import { targetsPage, tokenPage, docsPage, methodologyPage, changelogPage, notFoundPage } from './pages/misc.js';
+import { articlePage } from './pages/article.js';
 import { field, getPackage, listPackages, packageHistory } from './db.js';
 import { scanRepo, scanLockfile, getScan, InputError, refreshPackages, rollupDay } from './scanner.js';
 import { html, json } from './lib.js';
@@ -45,6 +46,7 @@ async function route(request, env, ctx) {
   if (method === 'GET' && path === '/bounties') return html(await targetsPage(env, url));
   if (method === 'GET' && path === '/token') return html(await tokenPage());
   if (method === 'GET' && path === '/docs') return html(await docsPage(env));
+  if (method === 'GET' && path === '/article') return html(await articlePage(env));
   if (method === 'GET' && path === '/methodology') return html(await methodologyPage(env));
   if (method === 'GET' && path === '/changelog') return html(changelogPage());
 
@@ -141,7 +143,7 @@ async function route(request, env, ctx) {
   if (path === '/robots.txt') return new Response('User-agent: *\nAllow: /\nSitemap: https://yselo.com/sitemap.xml\n');
   if (path === '/sitemap.xml') {
     const { results } = await db.prepare('SELECT name FROM packages ORDER BY rank').all();
-    const urls = ['/', '/index', '/scan', '/bounties', '/docs', '/methodology', '/changelog', '/token', ...results.map((r) => `/p/npm/${r.name.split('/').map(encodeURIComponent).join('/')}`)];
+    const urls = ['/', '/index', '/scan', '/bounties', '/docs', '/article', '/methodology', '/changelog', '/token', ...results.map((r) => `/p/npm/${r.name.split('/').map(encodeURIComponent).join('/')}`)];
     return new Response(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map((u) => `<url><loc>https://yselo.com${u}</loc></url>`).join('')}</urlset>`, { headers: { 'content-type': 'application/xml' } });
   }
 
