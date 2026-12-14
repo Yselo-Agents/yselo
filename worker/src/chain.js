@@ -1,6 +1,11 @@
 import { CONFIG } from './config.js';
 
-const RPC = 'https://rpc.mainnet.chain.robinhood.com';
+const RPCS = [
+  'https://rpc.mainnet.chain.robinhood.com',
+  'https://robinhood-rpc.publicnode.com',
+  'https://robinhood.drpc.org',
+  'https://robinhood.rpc.blxrbdn.com',
+];
 const SEL = {
   bountyCount: '0x3e362c96',
   claimCount: '0x8da4d3c9',
@@ -26,21 +31,31 @@ const uint = (hex, i) => BigInt(`0x${word(hex, i) || '0'}`);
 const addr = (hex, i) => `0x${word(hex, i).slice(24)}`;
 const arg = (n) => BigInt(n).toString(16).padStart(64, '0');
 
-async function batch(calls) {
-  if (!calls.length) return [];
-  const res = await fetch(RPC, {
+async function batchVia(rpc, calls) {
+  const res = await fetch(rpc, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(calls.map(([to, data], id) => ({ jsonrpc: '2.0', id, method: 'eth_call', params: [{ to, data }, 'latest'] }))),
+    signal: AbortSignal.timeout(6000),
   });
   if (!res.ok) throw new Error(`rpc ${res.status}`);
   const out = await res.json();
+  if (!Array.isArray(out)) throw new Error('rpc batch unsupported');
   const byId = new Map(out.map((r) => [r.id, r]));
   return calls.map((_, i) => {
     const r = byId.get(i);
-    if (!r || r.error) throw new Error(r?.error?.message || 'rpc error');
+    if (!r || r.error || !r.result) throw new Error(r?.error?.message || 'rpc error');
     return r.result;
   });
+}
+
+async function batch(calls) {
+  if (!calls.length) return [];
+  let last;
+  for (const rpc of RPCS) {
+    try { return await batchVia(rpc, calls); } catch (e) { last = e; }
+  }
+  throw last;
 }
 
 function decodeBounty(hex) {

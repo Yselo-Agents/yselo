@@ -1,0 +1,22 @@
+{
+  "chainId": 4663,
+  "deployer": "0xa08B49eE7500fD0075f9a2D1549aA6F040ff8385",
+  "YseloFeeBurner": {
+    "address": "0x9cd1c87a1a8402fc7a470122e60f5ca9ab9eff8e",
+    "tx": "0xc665325d3a51c15f3d08e24052289007986cb4b8855f07da3f2b79f8b2ca477c",
+    "args": [
+      "0xa08B49eE7500fD0075f9a2D1549aA6F040ff8385"
+    ],
+    "sourcify": "exact_match"
+  },
+  "YseloBounties": {
+    "address": "0x6020bd1e43cd7905e8663700c75769c9bb030cd1",
+    "tx": "0x4bfb99a5fd5f05957b2aa62f6c1f2f0e26aabb420599bf4a1de0465e52504db9",
+    "args": [
+      "0xa08B49eE7500fD0075f9a2D1549aA6F040ff8385",
+      "0x9cd1c87a1a8402fc7a470122e60f5ca9ab9eff8e",
+      "25000000000000000000000"
+    ],
+    "sourcify": "exact_match"
+  }
+}
