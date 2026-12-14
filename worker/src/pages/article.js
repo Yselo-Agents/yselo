@@ -33,7 +33,7 @@ export async function articlePage(env) {
   <p class="plate-no">Article · ${fmtDate(PUBLISHED)}</p>
   <h1>The cryptography open source still ships.</h1>
   <p class="lede">A large quantum computer breaks the signatures, the key exchange and the certificates that most software uses. Traffic recorded today can be decrypted later, and signatures can be forged. The code that does this work sits in a few hundred npm packages, and almost every application depends on one of them.</p>
-  <p>Yselo reads that code, scores each package from 0 to 100, and publishes the result. On ${fmtDate(PUBLISHED)} the index holds ${fmtInt(stats.count)} packages that sign, verify or exchange keys. The median score is ${median}. ${fmtInt(stats.ready)} score 80 or above. ${fmtInt(stats.exposed)} score under 20. ${fmtInt(stats.with_pq)} contain post-quantum code. Every figure on this site is that index, and every number here can be opened.</p>
+  <p>Yselo reads that code, scores each package from 0 to 100, and publishes the result. The index holds ${fmtInt(stats.count)} packages that sign, verify or exchange keys. The median score is ${median}. ${fmtInt(stats.ready)} score 80 or above. ${fmtInt(stats.exposed)} score under 20. ${fmtInt(stats.with_pq)} contain post-quantum code. Every figure on this site is that index, and every number here can be opened.</p>
 
   <h2>What the scanner looks for</h2>
   <p>Six families, applied to JavaScript, TypeScript, Go, Python, Rust and Solidity in the published tarball. Tests, examples and documentation are skipped.</p>
