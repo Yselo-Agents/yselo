@@ -7,7 +7,7 @@ import { esc, fmtCompact, fmtDate, fmtInt, pkgPath, stripSvg } from '../lib.js';
 import { bountyState, fmtUnits, BOUNTY_STATUS, CLAIM_STATUS } from '../chain.js';
 
 // yselo-cli with the `mcp` subcommand is on npm.
-const CLI_MCP = false;
+const CLI_MCP = true;
 
 const short = (a) => `${a.slice(0, 6)}…${a.slice(-4)}`;
 const addrLink = (a) => `<a class="mono" href="${CONFIG.explorer}/address/${esc(a)}" rel="noopener">${short(esc(a))}</a>`;
