@@ -4,6 +4,7 @@ import { esc } from './lib.js';
 const NAV = [
   ['/index', 'Index'],
   ['/scan', 'Scan'],
+  ['/tls', 'TLS check'],
   ['/bounties', 'Fix targets'],
   ['/changes', 'Changes'],
   ['/docs', 'Docs'],
@@ -44,7 +45,7 @@ function footer() {
   <div class="wrap">
     <div class="foot-cols">
       <div>${wordmark()}<p class="foot-note">Post-quantum readiness for open source.</p></div>
-      <div><h2>Product</h2><a href="/index">Index</a><a href="/scan">Scan</a><a href="/bounties">Fix targets</a><a href="/changes">Changes</a></div>
+      <div><h2>Product</h2><a href="/index">Index</a><a href="/scan">Scan</a><a href="/tls">TLS check</a><a href="/bounties">Fix targets</a><a href="/changes">Changes</a></div>
       <div><h2>Developers</h2><a href="/docs">Docs</a><a href="/docs#api">API</a><a href="/docs#rules">Rules</a>${opt(l.github, 'GitHub')}${opt(l.npm, 'npm package')}</div>
       <div><h2>Network</h2><a href="/token">Token</a>${opt(l.x, 'X')}</div>
       <div><h2>Yselo</h2><a href="/article">Article</a><a href="/methodology">Methodology</a><a href="/changelog">Changelog</a></div>
@@ -77,7 +78,7 @@ export function page({ title, description, path, active, body, og = '/og/home.pn
 <link rel="apple-touch-icon" href="/brand/apple-touch-icon.png">
 <link rel="preload" href="/fonts/host-grotesk.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/spline-sans-mono.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/site.css?v=4">
+<link rel="stylesheet" href="/site.css?v=5">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Yselo">
 <meta property="og:title" content="${esc(fullTitle)}">

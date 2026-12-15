@@ -204,6 +204,21 @@ td.num, th.num { text-align: right; padding-right: 20px; }
 .samples code { background: var(--sheet); padding: 1px 6px; border: 1px solid var(--rule-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .path { font-size: 14.5px; color: var(--ink-2); margin: 0; max-width: 90ch; }
 .path span { font: 12px var(--mono); color: var(--ink); margin-right: 10px; }
+.verdict { display: inline-block; font: 500 12.5px var(--mono); padding: 3px 8px; border-radius: 4px; border: 1px solid currentColor; white-space: nowrap; }
+.v-hybrid { color: var(--merge); }
+.v-supported { color: var(--ink-2); }
+.v-classical { color: var(--alert); }
+.v-failed, .v-none { color: var(--ink-3); }
+.tls-verdict { margin: 0 0 14px; }
+.tls-verdict .verdict { font-size: 15px; padding: 5px 12px; }
+.tls-board { width: 100%; border-collapse: collapse; }
+.tls-board td, .tls-board th { padding: 9px 12px 9px 0; border-bottom: 1px solid var(--rule); text-align: left; }
+.tls-board th.num, .tls-board td.num { text-align: right; padding-right: 0; }
+.tls-board td.mono { font-size: 13.5px; color: var(--ink-2); }
+.plain { padding-left: 18px; max-width: 80ch; }
+.plain li { margin: 6px 0; color: var(--ink-2); }
+.plain b { color: var(--ink); font-weight: 500; }
+.block .links { font: 14px var(--mono); }
 .fixcode { margin: 12px 0 0; max-width: 100ch; }
 .fixcode summary { display: inline-flex; align-items: baseline; gap: 10px; cursor: pointer; font: 500 13px var(--mono); color: var(--ink); list-style: none; }
 .fixcode summary::-webkit-details-marker { display: none; }

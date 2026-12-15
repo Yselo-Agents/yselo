@@ -9,6 +9,8 @@ import { scanRepo, scanLockfile, getScan, InputError, refreshPackages, rollupDay
 import { html, json } from './lib.js';
 import { mcp } from './mcp.js';
 import { changesPage, changesFeed, changesJson } from './pages/changes.js';
+import { tlsPage, tlsReport } from './pages/tls.js';
+import { checkHost, normalizeHost, refreshBoard } from './tls.js';
 
 const SCAN_LIMIT_PER_HOUR = 30;
 
@@ -55,6 +57,22 @@ async function route(request, env, ctx) {
   if (method === 'GET' && path === '/changes') return html(await changesPage(env), 200, { 'cache-control': 'public, max-age=300' });
   if (method === 'GET' && path === '/changes.xml') return changesFeed(env);
   if (method === 'GET' && path === '/api/changes') return json(await changesJson(env, url), 200, { 'cache-control': 'public, max-age=300' });
+
+  if (method === 'GET' && (path === '/tls' || path.startsWith('/tls/') || path === '/api/tls')) {
+    const api = path === '/api/tls';
+    const input = path.startsWith('/tls/') ? decodeURIComponent(path.slice(5)) : url.searchParams.get('host');
+    if (!api && !input) return html(await tlsPage(env));
+    try {
+      const host = normalizeHost(input);
+      if (path === '/tls') return Response.redirect(`${url.origin}/tls/${host}`, 303);
+      const r = await checkHost(db, host, { fresh: url.searchParams.has('fresh'), allowProbe: async () => !(await rateLimited(env, request)) });
+      return api ? json(r, 200, { 'access-control-allow-origin': '*' }) : html(tlsReport(r));
+    } catch (e) {
+      const msg = e instanceof InputError ? e.message : 'The check could not finish. Try again in a minute.';
+      if (api) return json({ error: msg }, 400);
+      return html(await tlsPage(env, { value: String(input || ''), error: msg }), 400);
+    }
+  }
 
   if (path.startsWith('/p/npm/')) {
     const name = decodeURIComponent(path.slice(7));
@@ -149,7 +167,7 @@ async function route(request, env, ctx) {
   if (path === '/robots.txt') return new Response('User-agent: *\nAllow: /\nSitemap: https://yselo.com/sitemap.xml\n');
   if (path === '/sitemap.xml') {
     const { results } = await db.prepare('SELECT name FROM packages ORDER BY rank').all();
-    const urls = ['/', '/index', '/scan', '/bounties', '/changes', '/docs', '/article', '/methodology', '/changelog', '/token', ...results.map((r) => `/p/npm/${r.name.split('/').map(encodeURIComponent).join('/')}`)];
+    const urls = ['/', '/index', '/scan', '/bounties', '/changes', '/tls', '/docs', '/article', '/methodology', '/changelog', '/token', ...results.map((r) => `/p/npm/${r.name.split('/').map(encodeURIComponent).join('/')}`)];
     return new Response(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map((u) => `<url><loc>https://yselo.com${u}</loc></url>`).join('')}</urlset>`, { headers: { 'content-type': 'application/xml' } });
   }
 
@@ -167,6 +185,6 @@ export default {
   },
   async scheduled(event, env, ctx) {
     if (event.cron === '5 0 * * *') ctx.waitUntil(rollupDay(env.DB));
-    else ctx.waitUntil(refreshPackages(env.DB, 20));
+    else ctx.waitUntil(Promise.all([refreshPackages(env.DB, 20), refreshBoard(env.DB, 12)]));
   },
 };

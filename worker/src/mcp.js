@@ -7,6 +7,8 @@ import { bountyState, fmtUnits } from './chain.js';
 import { CONFIG } from './config.js';
 import { pkgPath } from './lib.js';
 import { changesJson } from './pages/changes.js';
+import { VERDICT } from './pages/tls.js';
+import { checkHost } from './tls.js';
 
 const SITE = 'https://yselo.com';
 const VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05'];
@@ -58,6 +60,12 @@ const TOOLS = [
     inputSchema: { type: 'object', properties: { limit: { type: 'integer', minimum: 1, maximum: 25, default: 10 } } },
   },
   {
+    name: 'check_tls',
+    title: 'Post-quantum TLS check',
+    description: 'Connects to a domain on port 443 the way a current browser does and reports whether the server negotiates the hybrid post-quantum key exchange X25519MLKEM768, accepts it only when it is the sole offer, or uses classical X25519 / P-256 only.',
+    inputSchema: { type: 'object', properties: { host: { type: 'string', description: 'Domain, e.g. github.com' } }, required: ['host'] },
+  },
+  {
     name: 'recent_changes',
     title: 'Recent readiness changes',
     description: 'npm releases from the index that changed their post-quantum readiness in the last N days: score moves, post-quantum code added, classical code added or removed.',
@@ -98,7 +106,7 @@ async function openBounties() {
 
 const handlers = {
   async scan_repo(env, { repo }, ctx) {
-    if (ctx.limited()) throw new InputError('Scan limit reached for this hour. Try again later.');
+    if (await ctx.limited()) throw new InputError('Scan limit reached for this hour. Try again later.');
     const id = await scanRepo(env.DB, repo);
     const r = await getScan(env.DB, id);
     const link = (s) => `${r.url}/blob/${r.ref || 'HEAD'}/${s.file}#L${s.line}`;
@@ -159,6 +167,15 @@ const handlers = {
       `Top ${rows.length} of ${total} fix targets (score under 80), ranked by classical sites × (1 − score/100) × (1 + log10 weekly downloads):`,
       ...rows.map((t, i) => `${i + 1}. ${t.name}: ${t.score}/100, worst ${ruleTitle(t.worst)}, ${t.classical} weighted classical, ${t.weekly.toLocaleString('en-US')}/wk ${SITE}${pkgPath(t.name)}`),
       `\nFull list: ${SITE}/bounties`,
+    ].join('\n');
+  },
+
+  async check_tls(env, { host }, ctx) {
+    const r = await checkHost(env.DB, host, { allowProbe: async () => !(await ctx.limited()) });
+    return [
+      `${r.host}: ${VERDICT[r.verdict][0]}. ${VERDICT[r.verdict][1]}`,
+      `Key exchange a browser gets: ${r.preferred || 'none'}. Accepts X25519MLKEM768 alone: ${r.pqAccepted ? 'yes' : 'no'}. Protocol: ${r.version || 'unknown'}.${r.alert ? ` Server answer: ${r.alert}.` : ''}${r.via === 'cloudflare' ? ' Served through Cloudflare; verdict from the Cloudflare edge, not a direct probe.' : ''}`,
+      `Checked ${r.checkedAt}. Report: ${SITE}/tls/${r.host}`,
     ].join('\n');
   },
 
@@ -237,9 +254,8 @@ export async function mcp(request, env, rateLimited) {
   try { body = await request.json(); } catch { return reply(fail(null, -32700, 'Parse error'), 400); }
   const batch = Array.isArray(body);
   const msgs = batch ? body : [body];
-  const scans = msgs.some((m) => m?.method === 'tools/call' && m.params?.name === 'scan_repo');
-  const limited = scans ? await rateLimited(env, request) : false;
-  const ctx = { limited: () => limited };
+  let limited = null;
+  const ctx = { limited: () => (limited ??= rateLimited(env, request)) };
   const out = (await Promise.all(msgs.map((m) => handle(env, m, ctx)))).filter(Boolean);
   if (!out.length) return reply(null, 202);
   return reply(batch ? out : out[0]);

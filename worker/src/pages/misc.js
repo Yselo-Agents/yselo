@@ -205,6 +205,7 @@ claude mcp add --transport http yselo https://yselo.com/mcp</code></pre>
         <tr><th scope="row"><code>check_dependencies</code></th><td>A lockfile, lowest-scoring dependencies first.</td></tr>
         <tr><th scope="row"><code>migration_guide</code></th><td>The post-quantum path for one rule, with runnable hybrid fix code in JavaScript, Go, Python or OpenSSL.</td></tr>
         <tr><th scope="row"><code>fix_targets</code></th><td>Fixes with the most reach across npm.</td></tr>
+        <tr><th scope="row"><code>check_tls</code></th><td>Whether a domain negotiates X25519MLKEM768 with current browsers.</td></tr>
         <tr><th scope="row"><code>recent_changes</code></th><td>Releases that moved their score in the last days.</td></tr>
         <tr><th scope="row"><code>list_bounties</code></th><td>Open ETH bounties on ${CONFIG.chainName}.</td></tr>
       </tbody></table>
@@ -280,6 +281,7 @@ score   = round(surface · (1 − share) + 100 · share)</code></pre>
 
 export function changelogPage() {
   const entries = [
+    ['2026-12-15', 'TLS check', 'Enter a domain on /tls: two TLS 1.3 ClientHello probes show whether a current browser gets X25519MLKEM768, whether the server accepts it at all, or whether it is classical only. A board of exchanges, wallets, RPCs, banks and developer services is re-checked every hour. JSON at /api/tls, MCP tool check_tls.'],
     ['2026-12-15', 'Fix code', 'Every signature, key-exchange, JWT and certificate finding opens runnable hybrid code in JavaScript, Go and Python, plus OpenSSL for certificates: ML-DSA-65 next to the classical signature, ML-KEM-768 + X25519, ML-DSA JWT and ML-DSA certificates. Each snippet runs as-is and prints true. MCP migration_guide returns the same code.'],
     ['2026-12-15', 'Changes feed', 'Every rescanned release that moves a score or changes the cryptography it ships is listed on /changes, with an Atom feed and JSON. MCP tool recent_changes.'],
     ['2026-12-15', 'MCP server', 'https://yselo.com/mcp: Cursor, Claude Code and other agents can scan repositories, check packages and lockfiles, read migration paths and list bounties. No key, no install.'],
