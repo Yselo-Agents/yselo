@@ -15,6 +15,7 @@ Usage
   yselo [dir]                     scan a local directory (default .)
   yselo <owner/repo>              scan a public GitHub repository on yselo.com
   yselo --lockfile <file>         rate every dependency in package-lock.json, pnpm-lock.yaml or yarn.lock
+  yselo mcp                       run as an MCP server over stdio for Cursor, Claude Code and other agents
 
 Options
   --json                          print the full result as JSON
@@ -141,6 +142,10 @@ function sarif(r) {
 }
 
 async function main() {
+  if (process.argv[2] === 'mcp') {
+    const { serveMcp } = await import('./mcp.mjs');
+    return serveMcp({ scanDir, version: VERSION, api: API });
+  }
   const o = parseArgs(process.argv.slice(2));
   if (o.help) return console.log(HELP);
   if (o.version) return console.log(VERSION);

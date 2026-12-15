@@ -21,6 +21,14 @@ npx yselo-cli --min-score 50 --sarif yselo.sarif
     upload-sarif: true
 ```
 
+MCP server for Cursor, Claude Code and other agents, no key:
+
+```json
+{ "mcpServers": { "yselo": { "url": "https://yselo.com/mcp" } } }
+```
+
+Tools: `scan_repo`, `check_package`, `check_dependencies`, `migration_guide`, `fix_targets`, `list_bounties` ([docs](https://yselo.com/docs#mcp)).
+
 README badge for any indexed package:
 
 ```md

@@ -7,6 +7,7 @@ import { articlePage } from './pages/article.js';
 import { field, getPackage, listPackages, packageHistory } from './db.js';
 import { scanRepo, scanLockfile, getScan, InputError, refreshPackages, rollupDay } from './scanner.js';
 import { html, json } from './lib.js';
+import { mcp } from './mcp.js';
 
 const SCAN_LIMIT_PER_HOUR = 30;
 
@@ -40,6 +41,7 @@ async function route(request, env, ctx) {
   const db = env.DB;
 
   if (url.hostname === 'www.yselo.com') return Response.redirect(`https://yselo.com${url.pathname}${url.search}`, 301);
+  if (path === '/mcp') return mcp(request, env, rateLimited);
 
   if (method === 'GET' && path === '/') return html(await home(env));
   if (method === 'GET' && path === '/index') return html(await indexPage(env, url));

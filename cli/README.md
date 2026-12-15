@@ -25,6 +25,16 @@ Exits with code 1 when the score is below `--min-score`. The SARIF file uploads 
     min-score: 50
 ```
 
+## MCP
+
+`yselo mcp` runs an MCP server over stdio. `scan_directory` reads files on your machine and uploads nothing; the index tools (`check_package`, `scan_repo`, `check_lockfile`, `fix_targets`, `list_bounties`, `migration_guide`) call yselo.com.
+
+```json
+{ "mcpServers": { "yselo": { "command": "npx", "args": ["-y", "yselo-cli", "mcp"] } } }
+```
+
+Without a local install: `{ "url": "https://yselo.com/mcp" }`.
+
 ## Score
 
 | Score | Band |

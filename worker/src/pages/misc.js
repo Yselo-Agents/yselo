@@ -6,6 +6,9 @@ import { BANDS, fixTargets, liveStats } from '../db.js';
 import { esc, fmtCompact, fmtDate, fmtInt, pkgPath, stripSvg } from '../lib.js';
 import { bountyState, fmtUnits, BOUNTY_STATUS, CLAIM_STATUS } from '../chain.js';
 
+// yselo-cli with the `mcp` subcommand is on npm.
+const CLI_MCP = false;
+
 const short = (a) => `${a.slice(0, 6)}…${a.slice(-4)}`;
 const addrLink = (a) => `<a class="mono" href="${CONFIG.explorer}/address/${esc(a)}" rel="noopener">${short(esc(a))}</a>`;
 
@@ -158,6 +161,7 @@ export async function docsPage(env) {
     <a href="#start">Quick start</a>
     ${npm ? '<a href="#cli">CLI</a>' : ''}
     ${gh ? '<a href="#action">GitHub Action</a>' : ''}
+    <a href="#mcp">MCP server</a>
     <a href="#api">HTTP API</a>
     <a href="#badge">README badge</a>
     <a href="#rules">Rules reference</a>
@@ -185,6 +189,25 @@ npx yselo-cli --min-score 50 --sarif yselo.sarif   # CI: exit 1 below 50</code><
     upload-sarif: true     # findings in the Security tab</code></pre>
       <p>The step writes the score to the job summary and exposes it as <code>steps.&lt;id&gt;.outputs.score</code>. Source: <a href="${esc(gh)}" rel="noopener">${esc(gh.replace('https://', ''))}</a>.</p>
     </section>` : ''}
+    <section id="mcp"><h2>MCP server for AI agents</h2>
+      <p>Cursor, Claude Code, VS Code and any other MCP client can call Yselo directly. Ask the agent to check a repository, a package or the project's lockfile for quantum-vulnerable cryptography, and it gets every finding with file, line and migration path.</p>
+      <p><a class="btn btn-sm" href="cursor://anysphere.cursor-deeplink/mcp/install?name=yselo&amp;config=${btoa(JSON.stringify({ url: 'https://yselo.com/mcp' }))}">Add to Cursor</a></p>
+      <pre><code>// .cursor/mcp.json, .vscode/mcp.json ("servers") or any MCP client
+{ "mcpServers": { "yselo": { "url": "https://yselo.com/mcp" } } }
+
+# Claude Code
+claude mcp add --transport http yselo https://yselo.com/mcp</code></pre>
+      ${CLI_MCP ? `<p>For code that is not on GitHub, run the server locally. <code>scan_directory</code> reads files on your machine and uploads nothing.</p>
+      <pre><code>{ "mcpServers": { "yselo": { "command": "npx", "args": ["-y", "yselo-cli", "mcp"] } } }</code></pre>` : ''}
+      <table class="kv"><tbody>
+        <tr><th scope="row"><code>scan_repo</code></th><td>Score and findings for a public GitHub repository.</td></tr>
+        <tr><th scope="row"><code>check_package</code></th><td>One npm package from the index, with open bounties.</td></tr>
+        <tr><th scope="row"><code>check_dependencies</code></th><td>A lockfile, lowest-scoring dependencies first.</td></tr>
+        <tr><th scope="row"><code>migration_guide</code></th><td>The post-quantum path for one rule.</td></tr>
+        <tr><th scope="row"><code>fix_targets</code></th><td>Fixes with the most reach across npm.</td></tr>
+        <tr><th scope="row"><code>list_bounties</code></th><td>Open ETH bounties on ${CONFIG.chainName}.</td></tr>
+      </tbody></table>
+    </section>
     <section id="api">
       <h2>HTTP API</h2>
       <p>No key required. Responses are JSON with CORS enabled.</p>
@@ -256,6 +279,7 @@ score   = round(surface · (1 − share) + 100 · share)</code></pre>
 
 export function changelogPage() {
   const entries = [
+    ['2026-12-15', 'MCP server', 'https://yselo.com/mcp: Cursor, Claude Code and other agents can scan repositories, check packages and lockfiles, read migration paths and list bounties. No key, no install.'],
     ['2026-12-15', 'Bounties from the site', 'Every fixable finding on a package page has Fund a fix: lock ETH against it in one wallet transaction. Open bounties show on the finding and on Fix targets with Claim: paste the pull request, approve the $YSELO stake, claim.'],
     ['2026-12-14', 'CLI, GitHub Action and YseloBounties', 'npx yselo-cli scans locally with SARIF output; Yselo-Agents/yselo@v0 runs it in CI; YseloBounties deployed and verified on Robinhood Chain.'],
     ['2026-12-12', 'Index v1', 'First snapshot of the npm Readiness Index; repository and lockfile scanning; CycloneDX CBOM export; README badges; HTTP API.'],
