@@ -203,7 +203,7 @@ claude mcp add --transport http yselo https://yselo.com/mcp</code></pre>
         <tr><th scope="row"><code>scan_repo</code></th><td>Score and findings for a public GitHub repository.</td></tr>
         <tr><th scope="row"><code>check_package</code></th><td>One npm package from the index, with open bounties.</td></tr>
         <tr><th scope="row"><code>check_dependencies</code></th><td>A lockfile, lowest-scoring dependencies first.</td></tr>
-        <tr><th scope="row"><code>migration_guide</code></th><td>The post-quantum path for one rule.</td></tr>
+        <tr><th scope="row"><code>migration_guide</code></th><td>The post-quantum path for one rule, with runnable hybrid fix code in JavaScript, Go, Python or OpenSSL.</td></tr>
         <tr><th scope="row"><code>fix_targets</code></th><td>Fixes with the most reach across npm.</td></tr>
         <tr><th scope="row"><code>recent_changes</code></th><td>Releases that moved their score in the last days.</td></tr>
         <tr><th scope="row"><code>list_bounties</code></th><td>Open ETH bounties on ${CONFIG.chainName}.</td></tr>
@@ -280,6 +280,7 @@ score   = round(surface · (1 − share) + 100 · share)</code></pre>
 
 export function changelogPage() {
   const entries = [
+    ['2026-12-15', 'Fix code', 'Every signature, key-exchange, JWT and certificate finding opens runnable hybrid code in JavaScript, Go and Python, plus OpenSSL for certificates: ML-DSA-65 next to the classical signature, ML-KEM-768 + X25519, ML-DSA JWT and ML-DSA certificates. Each snippet runs as-is and prints true. MCP migration_guide returns the same code.'],
     ['2026-12-15', 'Changes feed', 'Every rescanned release that moves a score or changes the cryptography it ships is listed on /changes, with an Atom feed and JSON. MCP tool recent_changes.'],
     ['2026-12-15', 'MCP server', 'https://yselo.com/mcp: Cursor, Claude Code and other agents can scan repositories, check packages and lockfiles, read migration paths and list bounties. No key, no install.'],
     ['2026-12-15', 'Bounties from the site', 'Every fixable finding on a package page has Fund a fix: lock ETH against it in one wallet transaction. Open bounties show on the finding and on Fix targets with Claim: paste the pull request, approve the $YSELO stake, claim.'],

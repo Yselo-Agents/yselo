@@ -1,4 +1,5 @@
 import { RULE_BY_ID, FAMILIES } from '../../core/rules.mjs';
+import { FIX_LANGS, fixFor, langFor } from '../../core/fixes.mjs';
 import { BANDS } from './db.js';
 import { esc, fmtCompact, pkgPath, scoreColor, stripSvg } from './lib.js';
 
@@ -59,6 +60,21 @@ const fmtEth = (wei) => {
   return frac ? `${s.slice(0, -18)}.${frac}` : s.slice(0, -18);
 };
 
+function fixBlock(f, r) {
+  const fix = fixFor(r);
+  if (!fix) return '';
+  const langs = Object.keys(FIX_LANGS).filter((l) => fix[l]);
+  const first = langFor(fix, f.samples.map((s) => s.file));
+  return `<details class="fixcode">
+  <summary>Fix code <span>${langs.map((l) => FIX_LANGS[l]).join(' · ')}</span></summary>
+  <p class="fix-note">${esc(fix.note)}</p>
+  <div class="fix-tabs" role="tablist">${langs
+    .map((l) => `<button type="button" role="tab" data-lang="${l}" aria-selected="${l === first}">${FIX_LANGS[l]}</button>`)
+    .join('')}<button type="button" class="fix-copy">Copy</button></div>
+  ${langs.map((l) => `<pre data-lang="${l}"${l === first ? '' : ' hidden'}><code>${esc(fix[l])}</code></pre>`).join('')}
+</details>`;
+}
+
 export function findingsTable(findings, { linkSource = null, bounty = null } = {}) {
   if (!findings.length) return '<p class="muted">No signing, key-exchange or post-quantum code was found.</p>';
   return `<div class="findings">${findings
@@ -80,6 +96,7 @@ export function findingsTable(findings, { linkSource = null, bounty = null } = {
   </header>
   <ul class="samples">${samples}</ul>
   ${r?.path ? `<p class="path"><span>Migration path</span>${esc(r.path)}</p>` : ''}
+  ${fixBlock(f, r)}
   ${bountyActions(f, r?.title || f.rule, bounty)}
 </section>`;
     })

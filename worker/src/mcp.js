@@ -1,5 +1,6 @@
 // Remote MCP server (Streamable HTTP, stateless, JSON responses) at /mcp.
 import { RULES, FAMILIES } from '../../core/rules.mjs';
+import { FIX_LANGS, fixFor, langFor } from '../../core/fixes.mjs';
 import { BANDS, fixTargets, getPackage } from './db.js';
 import { scanRepo, scanLockfile, getScan, InputError } from './scanner.js';
 import { bountyState, fmtUnits } from './chain.js';
@@ -12,6 +13,7 @@ const VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05'];
 const RULE_BY_ID = Object.fromEntries(RULES.map((r) => [r.id, r]));
 const band = (s) => (s === null || s === undefined ? 'no classical or post-quantum code' : BANDS.find((b) => s >= b[2] && s <= b[3])?.[1] || '');
 const ruleTitle = (id) => RULE_BY_ID[id]?.title || id;
+const FENCE = { js: 'js', go: 'go', py: 'python', sh: 'sh' };
 
 const TOOLS = [
   {
@@ -39,8 +41,15 @@ const TOOLS = [
   {
     name: 'migration_guide',
     title: 'Migration path for a finding',
-    description: 'Explains one Yselo rule (for example kex-ecdh, sig-node, jwt-rsa, cert-curve) and the post-quantum migration path: ML-KEM-768 hybrid key agreement, ML-DSA / SLH-DSA signatures, JOSE and certificate changes.',
-    inputSchema: { type: 'object', properties: { rule: { type: 'string', enum: RULES.map((r) => r.id) } }, required: ['rule'] },
+    description: 'Explains one Yselo rule (for example kex-ecdh, sig-node, jwt-rsa, cert-curve), the post-quantum migration path, and runnable hybrid fix code in JavaScript, Go, Python or OpenSSL: ML-DSA-65 next to the classical signature, ML-KEM-768 + X25519 key agreement, ML-DSA JWT, ML-DSA certificates.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        rule: { type: 'string', enum: RULES.map((r) => r.id) },
+        language: { type: 'string', enum: Object.keys(FIX_LANGS), description: 'js, go, py or sh (OpenSSL). Omit for every language.' },
+      },
+      required: ['rule'],
+    },
   },
   {
     name: 'fix_targets',
@@ -70,7 +79,9 @@ function findingLines(findings, { link = null, samples = 3 } = {}) {
     const uniq = (f.samples || []).filter((s) => !seen.has(`${s.file}:${s.line}`) && seen.add(`${s.file}:${s.line}`));
     const locs = uniq.slice(0, samples).map((s) => `    ${s.file}:${s.line}${link ? ` ${link(s)}` : ''}\n      ${String(s.snippet).slice(0, 160)}`);
     const path = r?.path ? `    Migration: ${r.path}` : '';
-    return [head, ...locs, path].filter(Boolean).join('\n');
+    const fix = fixFor(r);
+    const code = fix ? `    Fix code: migration_guide rule=${f.rule} language=${langFor(fix, uniq.map((s) => s.file))}` : '';
+    return [head, ...locs, path, code].filter(Boolean).join('\n');
   }).join('\n');
 }
 
@@ -124,15 +135,21 @@ const handlers = {
     ].join('\n');
   },
 
-  async migration_guide(env, { rule }) {
+  async migration_guide(env, { rule, language }) {
     const r = RULE_BY_ID[rule];
     if (!r) throw new InputError(`Unknown rule. Use one of: ${RULES.map((x) => x.id).join(', ')}`);
+    const fix = fixFor(r);
+    const langs = fix ? Object.keys(FIX_LANGS).filter((l) => fix[l]) : [];
+    if (language && fix && !fix[language]) throw new InputError(`No ${language} code for ${r.id}. Available: ${langs.join(', ')}`);
+    const shown = language ? [language] : langs;
     return [
       `${r.title} [${r.id}]`,
       `Family: ${FAMILIES[r.family]}. Severity: ${r.severity}.`,
       r.path ? `Migration: ${r.path}` : 'This is post-quantum code. It raises the score.',
-      `Rules and file selection: ${SITE}/docs#rules`,
-    ].join('\n');
+      fix ? `\nFix code. ${fix.note} Each snippet runs as-is and prints true.` : '',
+      ...shown.map((l) => `\n${FIX_LANGS[l]}:\n\`\`\`${FENCE[l]}\n${fix[l].trimEnd()}\n\`\`\``),
+      `\nRules and file selection: ${SITE}/docs#rules`,
+    ].filter(Boolean).join('\n');
   },
 
   async fix_targets(env, { limit = 10 }) {

@@ -204,6 +204,18 @@ td.num, th.num { text-align: right; padding-right: 20px; }
 .samples code { background: var(--sheet); padding: 1px 6px; border: 1px solid var(--rule-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .path { font-size: 14.5px; color: var(--ink-2); margin: 0; max-width: 90ch; }
 .path span { font: 12px var(--mono); color: var(--ink); margin-right: 10px; }
+.fixcode { margin: 12px 0 0; max-width: 100ch; }
+.fixcode summary { display: inline-flex; align-items: baseline; gap: 10px; cursor: pointer; font: 500 13px var(--mono); color: var(--ink); list-style: none; }
+.fixcode summary::-webkit-details-marker { display: none; }
+.fixcode summary::before { content: '+'; width: 12px; color: var(--ink-2); }
+.fixcode[open] summary::before { content: '−'; }
+.fixcode summary span { font-weight: 400; font-size: 12px; color: var(--ink-3); }
+.fix-note { font-size: 14px; color: var(--ink-2); margin: 10px 0 8px; }
+.fix-tabs { display: flex; flex-wrap: wrap; gap: 2px; border-bottom: 1px solid var(--rule); }
+.fix-tabs button { font: 12.5px var(--mono); border: 0; background: none; color: var(--ink-2); padding: 6px 10px; cursor: pointer; box-shadow: inset 0 -2px 0 transparent; }
+.fix-tabs button[aria-selected="true"] { color: var(--ink); box-shadow: inset 0 -2px 0 var(--ink); }
+.fix-tabs .fix-copy { margin-left: auto; color: var(--ink); }
+.fixcode pre { margin: 0; border-top: 0; font-size: 12.5px; max-height: 460px; }
 .change-day { margin: 28px 0 8px; }
 .changes { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--rule); }
 .changes li { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr) 170px minmax(0, 1.6fr); align-items: center; gap: 12px; padding: 11px 0; border-bottom: 1px solid var(--rule); }

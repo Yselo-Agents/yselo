@@ -225,4 +225,21 @@
       try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = 'Copied'; setTimeout(() => (b.textContent = 'Copy'), 1400); } catch {}
     })
   );
+
+  // Fix code tabs
+  document.querySelectorAll('.fixcode').forEach((box) => {
+    const tabs = [...box.querySelectorAll('[role="tab"]')];
+    const blocks = [...box.querySelectorAll('pre[data-lang]')];
+    tabs.forEach((t) =>
+      t.addEventListener('click', () => {
+        tabs.forEach((x) => x.setAttribute('aria-selected', String(x === t)));
+        blocks.forEach((p) => (p.hidden = p.dataset.lang !== t.dataset.lang));
+      })
+    );
+    const copy = box.querySelector('.fix-copy');
+    copy?.addEventListener('click', async () => {
+      const shown = blocks.find((p) => !p.hidden);
+      try { await navigator.clipboard.writeText(shown.textContent); copy.textContent = 'Copied'; setTimeout(() => (copy.textContent = 'Copy'), 1400); } catch {}
+    });
+  });
 })();
