@@ -2,6 +2,8 @@ import { page } from '../layout.js';
 import { fmtDelta, ruleTitle, scoreChip } from '../components.js';
 import { changeStats, recentChanges } from '../db.js';
 import { esc, fmtDate, fmtInt, pkgPath } from '../lib.js';
+import { tlsChanges } from '../tls.js';
+import { switchList } from './tls.js';
 
 const SITE = 'https://yselo.com';
 const DAYS = 14;
@@ -23,6 +25,7 @@ export function describe(c) {
 export async function changesPage(env) {
   const rows = await recentChanges(env.DB, { days: DAYS, limit: 400 });
   const s = changeStats(rows);
+  const switches = await tlsChanges(env.DB, { days: DAYS, limit: 50 });
   const moved = rows.filter((c) => c.from_score !== c.to_score || c.added.length || c.removed.length);
   const quiet = rows.length - moved.length;
   const byDay = new Map();
@@ -63,6 +66,8 @@ export async function changesPage(env) {
   </dl>
   ${list || '<p class="muted">No score moved in this window.</p>'}
   ${quiet ? `<p class="small muted">${fmtInt(quiet)} more releases were rescanned with the same score and the same cryptography.</p>` : ''}
+  <h2 class="h3 change-day">TLS switches</h2>
+  ${switchList(switches) || '<p class="muted">No site on the <a href="/tls">TLS board</a> has changed its key exchange in this window.</p>'}
 </section>`;
   return page({
     title: 'Changes',

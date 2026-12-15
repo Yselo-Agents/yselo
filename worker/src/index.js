@@ -9,8 +9,8 @@ import { scanRepo, scanLockfile, getScan, InputError, refreshPackages, rollupDay
 import { html, json } from './lib.js';
 import { mcp } from './mcp.js';
 import { changesPage, changesFeed, changesJson } from './pages/changes.js';
-import { tlsPage, tlsReport } from './pages/tls.js';
-import { checkHost, normalizeHost, refreshBoard } from './tls.js';
+import { tlsPage, tlsReport, tlsBadgeSvg, switchText } from './pages/tls.js';
+import { badgeVerdict, checkHost, normalizeHost, refreshBoard, tlsChanges } from './tls.js';
 
 const SCAN_LIMIT_PER_HOUR = 30;
 
@@ -58,6 +58,16 @@ async function route(request, env, ctx) {
   if (method === 'GET' && path === '/changes.xml') return changesFeed(env);
   if (method === 'GET' && path === '/api/changes') return json(await changesJson(env, url), 200, { 'cache-control': 'public, max-age=300' });
 
+  if (method === 'GET' && path.startsWith('/badge/tls/') && path.endsWith('.svg')) {
+    const input = decodeURIComponent(path.slice(11, -4));
+    const r = await badgeVerdict(db, input, { allowProbe: async () => !(await rateLimited(env, request)), waitUntil: (p) => ctx.waitUntil(p) }).catch(() => null);
+    return new Response(tlsBadgeSvg(input, r?.verdict), { headers: { 'content-type': 'image/svg+xml', 'cache-control': 'public, max-age=3600' } });
+  }
+  if (method === 'GET' && path === '/api/tls/changes') {
+    const days = Math.max(1, Math.min(90, Number(url.searchParams.get('days')) || 30));
+    const rows = await tlsChanges(db, { days, limit: 200 });
+    return json({ days, changes: rows.map((c) => ({ ...c, text: switchText(c), url: `${url.origin}/tls/${c.host}` })) }, 200, { 'cache-control': 'public, max-age=300' });
+  }
   if (method === 'GET' && (path === '/tls' || path.startsWith('/tls/') || path === '/api/tls')) {
     const api = path === '/api/tls';
     const input = path.startsWith('/tls/') ? decodeURIComponent(path.slice(5)) : url.searchParams.get('host');

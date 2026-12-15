@@ -7,7 +7,7 @@ export const BOARD = [
   ['Wallets and onchain apps', ['metamask.io', 'phantom.com', 'ledger.com', 'trezor.io', 'uniswap.org', 'etherscan.io', 'opensea.io', 'ponsfamily.com']],
   ['Chains and RPC', ['rpc.mainnet.chain.robinhood.com', 'mainnet.base.org', 'api.mainnet-beta.solana.com', 'arb1.arbitrum.io', 'ethereum-rpc.publicnode.com']],
   ['Banks and payments', ['chase.com', 'bankofamerica.com', 'wellsfargo.com', 'paypal.com', 'stripe.com', 'revolut.com', 'wise.com', 'visa.com']],
-  ['Developer infrastructure', ['github.com', 'gitlab.com', 'npmjs.com', 'registry.npmjs.org', 'pypi.org', 'api.openai.com', 'api.anthropic.com', 'amazon.com', 'microsoft.com', 'google.com']],
+  ['Developer infrastructure', ['github.com', 'gitlab.com', 'npmjs.com', 'registry.npmjs.org', 'pypi.org', 'api.openai.com', 'amazon.com', 'microsoft.com', 'google.com']],
 ];
 const BOARD_HOSTS = BOARD.flatMap(([, h]) => h);
 const MAX_AGE = 3600e3;
@@ -32,7 +32,10 @@ const open = async (host) => {
 };
 
 async function ensure(db) {
-  await db.prepare('CREATE TABLE IF NOT EXISTS tls (host TEXT PRIMARY KEY, verdict TEXT NOT NULL, version TEXT, preferred TEXT, pq_accepted INTEGER, alert TEXT, ms INTEGER, at TEXT NOT NULL, via TEXT)').run();
+  await db.batch([
+    db.prepare('CREATE TABLE IF NOT EXISTS tls (host TEXT PRIMARY KEY, verdict TEXT NOT NULL, version TEXT, preferred TEXT, pq_accepted INTEGER, alert TEXT, ms INTEGER, at TEXT NOT NULL, via TEXT, pending TEXT)'),
+    db.prepare('CREATE TABLE IF NOT EXISTS tls_changes (id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, host TEXT NOT NULL, from_verdict TEXT NOT NULL, to_verdict TEXT NOT NULL, from_group TEXT, to_group TEXT)'),
+  ]);
 }
 
 const row = (r) => r && { host: r.host, verdict: r.verdict, version: r.version, preferred: r.preferred, pqAccepted: !!r.pq_accepted, alert: r.alert, ms: r.ms, via: r.via || 'probe', checkedAt: r.at };
@@ -65,11 +68,50 @@ export async function probeAndStore(db, host) {
     }
   }
   const at = new Date().toISOString();
-  await db
-    .prepare('INSERT INTO tls (host, verdict, version, preferred, pq_accepted, alert, ms, at, via) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(host) DO UPDATE SET verdict = excluded.verdict, version = excluded.version, preferred = excluded.preferred, pq_accepted = excluded.pq_accepted, alert = excluded.alert, ms = excluded.ms, at = excluded.at, via = excluded.via')
-    .bind(host, r.verdict, r.version, r.preferred, r.pqAccepted ? 1 : 0, r.alert, r.ms, at, r.via)
-    .run();
+  const prev = await db.prepare('SELECT * FROM tls WHERE host = ?').bind(host).first();
+    if (prev && prev.verdict !== 'failed' && r.verdict === 'failed') {
+    // A missed answer does not overwrite a known verdict.
+    return row(prev);
+  }
+  if (!prev && r.verdict === 'failed') {
+    // A host that never answered is not published.
+    return { host, verdict: r.verdict, version: null, preferred: null, pqAccepted: false, alert: r.alert, ms: null, via: 'probe', checkedAt: at };
+  }
+  if (prev && prev.verdict !== 'failed' && prev.verdict !== r.verdict && prev.pending !== r.verdict) {
+    // A switch counts after two probes in a row agree; anycast nodes can differ for a while during rollouts.
+    await db.prepare('UPDATE tls SET pending = ? WHERE host = ?').bind(r.verdict, host).run();
+    return row(prev);
+  }
+  const stmts = [
+    db
+      .prepare('INSERT INTO tls (host, verdict, version, preferred, pq_accepted, alert, ms, at, via, pending) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL) ON CONFLICT(host) DO UPDATE SET verdict = excluded.verdict, version = excluded.version, preferred = excluded.preferred, pq_accepted = excluded.pq_accepted, alert = excluded.alert, ms = excluded.ms, at = excluded.at, via = excluded.via, pending = NULL')
+      .bind(host, r.verdict, r.version, r.preferred, r.pqAccepted ? 1 : 0, r.alert, r.ms, at, r.via),
+  ];
+  if (prev && prev.verdict !== 'failed' && prev.verdict !== r.verdict) {
+    stmts.push(db.prepare('INSERT INTO tls_changes (at, host, from_verdict, to_verdict, from_group, to_group) VALUES (?, ?, ?, ?, ?, ?)').bind(at, host, prev.verdict, r.verdict, prev.preferred, r.preferred));
+  }
+  await db.batch(stmts);
   return { host, verdict: r.verdict, version: r.version, preferred: r.preferred, pqAccepted: r.pqAccepted, alert: r.alert, ms: r.ms, via: r.via, checkedAt: at };
+}
+
+export async function tlsChanges(db, { days = 30, limit = 50 } = {}) {
+  await ensure(db);
+  const since = new Date(Date.now() - days * 86400e3).toISOString();
+  const { results } = await db.prepare('SELECT * FROM tls_changes WHERE at > ? ORDER BY at DESC LIMIT ?').bind(since, limit).all();
+  return results;
+}
+
+/** Badge data: cached verdict, a fresh probe only when the host has never been checked. */
+export async function badgeVerdict(db, input, { allowProbe, waitUntil }) {
+  const host = normalizeHost(input);
+  await ensure(db);
+  const cached = row(await db.prepare('SELECT * FROM tls WHERE host = ?').bind(host).first());
+  if (cached) {
+    if (Date.now() - Date.parse(cached.checkedAt) > MAX_AGE) waitUntil(probeAndStore(db, host).catch(() => {}));
+    return cached;
+  }
+  if (!(await allowProbe())) return null;
+  return probeAndStore(db, host);
 }
 
 /** Cached result if under an hour old, otherwise a fresh probe. `allowProbe()` gates fresh probes. */

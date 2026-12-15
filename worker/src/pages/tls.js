@@ -1,5 +1,5 @@
 import { page } from '../layout.js';
-import { boardRows, recentChecks } from '../tls.js';
+import { boardRows, recentChecks, tlsChanges } from '../tls.js';
 import { esc, fmtInt } from '../lib.js';
 
 export const VERDICT = {
@@ -8,6 +8,42 @@ export const VERDICT = {
   classical: ['Classical only', 'Offered X25519MLKEM768 alone, the server refuses it. Traffic recorded today can be decrypted once a large quantum computer exists.'],
   failed: ['No answer', 'The probe could not read a TLS answer from port 443.'],
 };
+
+const BADGE = {
+  hybrid: ['X25519MLKEM768', '#0E8F6B'],
+  supported: ['accepts pq', '#6F7F94'],
+  classical: ['classical', '#C2410C'],
+  failed: ['no answer', '#7D8CA0'],
+};
+
+export function tlsBadgeSvg(host, verdict) {
+  const [value, color] = BADGE[verdict] || ['unknown', '#7D8CA0'];
+  const label = 'pq tls';
+  const w = (s) => Math.round(s.length * 6.8 + 14);
+  const lw = w(label);
+  const vw = w(value);
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${lw + vw}" height="20" role="img" aria-label="${label}: ${value}">
+<title>${esc(host)} ${label}: ${value}</title>
+<rect width="${lw}" height="20" fill="#0C1B2A"/><rect x="${lw}" width="${vw}" height="20" fill="${color}"/>
+<g font-family="Verdana,DejaVu Sans,sans-serif" font-size="11" fill="#FFFFFF"><text x="${lw / 2}" y="14" text-anchor="middle">${label}</text><text x="${lw + vw / 2}" y="14" text-anchor="middle">${value}</text></g>
+</svg>`;
+}
+
+export const switchText = (c) => `${c.host}: ${VERDICT[c.from_verdict][0].toLowerCase()} → ${VERDICT[c.to_verdict][0].toLowerCase()}${c.to_group ? ` (${c.to_group})` : ''}.`;
+
+export function switchList(items) {
+  if (!items.length) return '';
+  return `<ol class="changes tls-switches">${items
+    .map(
+      (c) => `<li>
+  <a class="pkg" href="/tls/${esc(c.host)}">${esc(c.host)}</a>
+  <span class="ver mono">${esc(c.at.slice(0, 10))}</span>
+  <span class="move">${chip(c.from_verdict)}<span class="arrow">→</span>${chip(c.to_verdict)}</span>
+  <span class="rules mono">${esc(c.from_group || '—')} → ${esc(c.to_group || '—')}</span>
+</li>`
+    )
+    .join('')}</ol>`;
+}
 
 const chip = (v) => (v ? `<span class="verdict v-${v}">${VERDICT[v][0]}</span>` : '<span class="verdict v-none">Queued</span>');
 const ago = (iso) => {
@@ -37,7 +73,8 @@ const rows = (items) =>
 export async function tlsPage(env, { value = '', error = '' } = {}) {
   const board = await boardRows(env.DB);
   const recent = await recentChecks(env.DB, 10);
-  const all = board.flatMap(([, h]) => h).filter((r) => r.verdict);
+  const switches = await tlsChanges(env.DB, { days: 30, limit: 20 });
+  const all = board.flatMap(([, h]) => h).filter((r) => r.verdict && r.verdict !== 'failed');
   const n = (v) => all.filter((r) => r.verdict === v).length;
   const body = `
 <section class="wrap page-head">
@@ -53,6 +90,8 @@ export async function tlsPage(env, { value = '', error = '' } = {}) {
     <div><dt>Accepts, not preferred</dt><dd>${fmtInt(n('supported'))}</dd></div>
     <div><dt>Classical only</dt><dd>${fmtInt(n('classical'))}</dd></div>
   </dl>
+  <h2 class="h3 change-day">Switches, last 30 days</h2>
+  ${switchList(switches) || '<p class="muted">No site on the board has changed its key exchange since tracking started on 15 Dec 2026. A switch is recorded when two probes in a row agree.</p>'}
   ${board
     .map(
       ([group, items]) => `<h2 class="h3 change-day">${esc(group)}</h2>
@@ -105,6 +144,13 @@ export function tlsReport(r) {
     <h2 class="h3">How the check works</h2>
     <p class="muted">Two TLS 1.3 ClientHello messages to port 443. The first offers X25519MLKEM768, X25519, P-256 and P-384, as Chrome and Firefox do; the group in the ServerHello is what a browser gets. The second offers X25519MLKEM768 only. No handshake is completed and nothing is sent after the hello. The probe code is public: <a href="https://github.com/Yselo-Agents/yselo/blob/main/core/tlsprobe.mjs" rel="noopener">core/tlsprobe.mjs</a>.</p>
     <p class="links"><a href="/tls/${esc(r.host)}?fresh=1" rel="nofollow">Check again</a> · <a href="/api/tls?host=${esc(r.host)}">JSON</a> · <a href="/tls">All sites</a></p>
+  </section>
+  <section class="block badge-block">
+    <h2 class="h3">Badge</h2>
+    <p><img src="/badge/tls/${esc(r.host)}.svg" alt="pq tls: ${esc(BADGE[r.verdict]?.[0] || 'unknown')}" height="20"></p>
+    <pre><code>[![pq tls](https://yselo.com/badge/tls/${esc(r.host)}.svg)](https://yselo.com/tls/${esc(r.host)})</code></pre>
+    <pre><code>&lt;a href="https://yselo.com/tls/${esc(r.host)}"&gt;&lt;img src="https://yselo.com/badge/tls/${esc(r.host)}.svg" alt="pq tls" height="20"&gt;&lt;/a&gt;</code></pre>
+    <p class="small muted">The badge shows the latest check; a request for a result older than an hour triggers a new one.</p>
   </section>
   <section class="block">
     <h2 class="h3">Check another site</h2>
