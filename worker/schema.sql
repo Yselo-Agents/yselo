@@ -35,6 +35,21 @@ CREATE TABLE IF NOT EXISTS snapshots (
   generated_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS changes (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  at TEXT NOT NULL,
+  name TEXT NOT NULL,
+  from_version TEXT,
+  to_version TEXT,
+  from_score INTEGER,
+  to_score INTEGER,
+  from_pq INTEGER,
+  to_pq INTEGER,
+  added TEXT NOT NULL DEFAULT '[]',
+  removed TEXT NOT NULL DEFAULT '[]'
+);
+CREATE INDEX IF NOT EXISTS changes_at ON changes(at);
+
 CREATE TABLE IF NOT EXISTS scans (
   id TEXT PRIMARY KEY,
   kind TEXT NOT NULL,

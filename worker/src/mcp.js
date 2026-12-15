@@ -5,6 +5,7 @@ import { scanRepo, scanLockfile, getScan, InputError } from './scanner.js';
 import { bountyState, fmtUnits } from './chain.js';
 import { CONFIG } from './config.js';
 import { pkgPath } from './lib.js';
+import { changesJson } from './pages/changes.js';
 
 const SITE = 'https://yselo.com';
 const VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05'];
@@ -46,6 +47,12 @@ const TOOLS = [
     title: 'Highest-reach fixes',
     description: 'Ranks indexed npm packages scoring under 80 by classical call sites, distance from a full score and weekly downloads: the fixes that remove the most quantum-vulnerable code from the ecosystem.',
     inputSchema: { type: 'object', properties: { limit: { type: 'integer', minimum: 1, maximum: 25, default: 10 } } },
+  },
+  {
+    name: 'recent_changes',
+    title: 'Recent readiness changes',
+    description: 'npm releases from the index that changed their post-quantum readiness in the last N days: score moves, post-quantum code added, classical code added or removed.',
+    inputSchema: { type: 'object', properties: { days: { type: 'integer', minimum: 1, maximum: 30, default: 7 } } },
   },
   {
     name: 'list_bounties',
@@ -138,6 +145,16 @@ const handlers = {
     ].join('\n');
   },
 
+  async recent_changes(env, { days = 7 }) {
+    const j = await changesJson(env, new URL(`${SITE}/api/changes?days=${Number(days) || 7}`));
+    const s = j.stats;
+    return [
+      `Last ${j.days} days: ${s.packages} packages moved, ${s.up} scores up, ${s.down} down, ${s.pqAdded} added post-quantum code, ${s.ready} crossed into Ready.`,
+      ...j.changes.slice(0, 40).map((c) => `- ${c.at.slice(0, 10)} ${c.text} ${c.url}`),
+      `\nFeed: ${SITE}/changes`,
+    ].join('\n');
+  },
+
   async list_bounties() {
     const open = await openBounties();
     if (!open.length) return `No open bounties right now. Fund one from any package page on ${SITE}.`;
@@ -159,7 +176,7 @@ const CORS = {
   'access-control-expose-headers': 'mcp-session-id',
 };
 const reply = (body, status = 200) =>
-  new Response(body === null ? null : JSON.stringify(body), { status, headers: { ...CORS, ...(body === null ? {} : { 'content-type': 'application/json' }) } });
+  new Response(body === null ? null : JSON.stringify(body), { status, headers: { ...CORS, ...(body === null ? {} : { 'content-type': 'application/json; charset=utf-8' }) } });
 const ok = (id, result) => ({ jsonrpc: '2.0', id, result });
 const fail = (id, code, message) => ({ jsonrpc: '2.0', id: id ?? null, error: { code, message } });
 

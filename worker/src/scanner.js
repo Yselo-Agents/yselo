@@ -169,8 +169,17 @@ export async function recentScans(db, limit = 8) {
 }
 
 /** Cron: rescan packages whose published version moved. */
+async function recordChange(db, p, version, r, at) {
+  const before = new Set(JSON.parse(p.findings || '[]').map((f) => f.rule));
+  const after = new Set(r.findings.map((f) => f.rule));
+  await db
+    .prepare('INSERT INTO changes (at, name, from_version, to_version, from_score, to_score, from_pq, to_pq, added, removed) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    .bind(at, p.name, p.version, version, p.score, r.score, p.pq, r.pq, JSON.stringify([...after].filter((x) => !before.has(x))), JSON.stringify([...before].filter((x) => !after.has(x))))
+    .run();
+}
+
 export async function refreshPackages(db, batch = 20) {
-  const { results } = await db.prepare('SELECT name, version FROM packages ORDER BY scanned_at ASC LIMIT ?').bind(batch).all();
+  const { results } = await db.prepare('SELECT name, version, score, pq, findings FROM packages ORDER BY scanned_at ASC LIMIT ?').bind(batch).all();
   const now = new Date().toISOString();
   for (const p of results) {
     try {
@@ -193,6 +202,7 @@ export async function refreshPackages(db, batch = 20) {
         .prepare('UPDATE packages SET version = ?, score = ?, classical = ?, pq = ?, worst = ?, files = ?, findings = ?, scanned_at = ? WHERE name = ?')
         .bind(meta.version, r.score, r.classical, r.pq, r.worst, r.files, JSON.stringify(r.findings), now, p.name)
         .run();
+      await recordChange(db, p, meta.version, r, now);
     } catch {
       await db.prepare('UPDATE packages SET scanned_at = ? WHERE name = ?').bind(now, p.name).run();
     }

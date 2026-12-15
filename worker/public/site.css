@@ -204,6 +204,22 @@ td.num, th.num { text-align: right; padding-right: 20px; }
 .samples code { background: var(--sheet); padding: 1px 6px; border: 1px solid var(--rule-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .path { font-size: 14.5px; color: var(--ink-2); margin: 0; max-width: 90ch; }
 .path span { font: 12px var(--mono); color: var(--ink); margin-right: 10px; }
+.change-day { margin: 28px 0 8px; }
+.changes { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--rule); }
+.changes li { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr) 170px minmax(0, 1.6fr); align-items: center; gap: 12px; padding: 11px 0; border-bottom: 1px solid var(--rule); }
+.changes .pkg { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.changes .ver { font-size: 12.5px; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.changes .move { display: flex; align-items: center; gap: 6px; }
+.changes .arrow { color: var(--ink-3); }
+.changes .move b { font: 500 13px var(--mono); margin-left: 4px; color: var(--ink-2); }
+.changes .move b.up { color: var(--merge); }
+.changes .move b.down { color: var(--alert); }
+.changes .rules { display: flex; flex-wrap: wrap; gap: 4px; }
+.rchip { font: 11.5px var(--mono); padding: 2px 6px; border-radius: 4px; border: 1px solid var(--rule); background: var(--sheet); color: var(--ink-2); white-space: nowrap; }
+.rchip.add { border-color: #F0C9B4; color: var(--alert); }
+.rchip.rm, .rchip.add.pq { border-color: #B5DFD0; color: #0A6B50; }
+.rchip.rm.pq { border-color: #F0C9B4; color: var(--alert); }
+@media (max-width: 760px) { .changes li { grid-template-columns: 1fr auto; } .changes .ver, .changes .rules { grid-column: 1 / -1; } }
 .bounty-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .bounty-open { height: 30px; padding: 0 12px; border-radius: 6px; border: 1px solid var(--merge); background: #E7F5F0; color: #0A6B50; font: 500 13.5px var(--sans); cursor: pointer; }
 .bounty-open:hover { background: #D5EEE5; }

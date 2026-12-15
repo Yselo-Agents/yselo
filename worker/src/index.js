@@ -8,6 +8,7 @@ import { field, getPackage, listPackages, packageHistory } from './db.js';
 import { scanRepo, scanLockfile, getScan, InputError, refreshPackages, rollupDay } from './scanner.js';
 import { html, json } from './lib.js';
 import { mcp } from './mcp.js';
+import { changesPage, changesFeed, changesJson } from './pages/changes.js';
 
 const SCAN_LIMIT_PER_HOUR = 30;
 
@@ -51,6 +52,9 @@ async function route(request, env, ctx) {
   if (method === 'GET' && path === '/article') return html(await articlePage(env));
   if (method === 'GET' && path === '/methodology') return html(await methodologyPage(env));
   if (method === 'GET' && path === '/changelog') return html(changelogPage());
+  if (method === 'GET' && path === '/changes') return html(await changesPage(env), 200, { 'cache-control': 'public, max-age=300' });
+  if (method === 'GET' && path === '/changes.xml') return changesFeed(env);
+  if (method === 'GET' && path === '/api/changes') return json(await changesJson(env, url), 200, { 'cache-control': 'public, max-age=300' });
 
   if (path.startsWith('/p/npm/')) {
     const name = decodeURIComponent(path.slice(7));
@@ -145,7 +149,7 @@ async function route(request, env, ctx) {
   if (path === '/robots.txt') return new Response('User-agent: *\nAllow: /\nSitemap: https://yselo.com/sitemap.xml\n');
   if (path === '/sitemap.xml') {
     const { results } = await db.prepare('SELECT name FROM packages ORDER BY rank').all();
-    const urls = ['/', '/index', '/scan', '/bounties', '/docs', '/article', '/methodology', '/changelog', '/token', ...results.map((r) => `/p/npm/${r.name.split('/').map(encodeURIComponent).join('/')}`)];
+    const urls = ['/', '/index', '/scan', '/bounties', '/changes', '/docs', '/article', '/methodology', '/changelog', '/token', ...results.map((r) => `/p/npm/${r.name.split('/').map(encodeURIComponent).join('/')}`)];
     return new Response(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map((u) => `<url><loc>https://yselo.com${u}</loc></url>`).join('')}</urlset>`, { headers: { 'content-type': 'application/xml' } });
   }
 

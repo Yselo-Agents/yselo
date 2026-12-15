@@ -100,6 +100,31 @@ export async function scoreDeltas(db, names, days = 30) {
   return first;
 }
 
+/** Rescans with a new version in the last `days`, newest first. */
+export async function recentChanges(db, { days = 7, limit = 200, moved = false } = {}) {
+  const since = new Date(Date.now() - days * 864e5).toISOString();
+  const { results } = await db
+    .prepare(`SELECT * FROM changes WHERE at >= ? ${moved ? 'AND (from_score IS NOT to_score OR from_pq IS NOT to_pq)' : ''} ORDER BY at DESC, id DESC LIMIT ?`)
+    .bind(since, limit)
+    .all();
+  return results.map((c) => ({ ...c, added: JSON.parse(c.added), removed: JSON.parse(c.removed) }));
+}
+
+export function changeStats(rows) {
+  const s = { releases: 0, packages: 0, up: 0, down: 0, pqAdded: 0, ready: 0 };
+  const moved = new Set();
+  for (const c of rows) {
+    if (c.to_version) s.releases++;
+    if (c.to_score !== c.from_score || c.added.length || c.removed.length) moved.add(c.name);
+    if (c.to_score > c.from_score) s.up++;
+    if (c.to_score < c.from_score) s.down++;
+    if (c.added.some((r) => r.startsWith('pq-')) || (c.from_pq === 0 && c.to_pq > 0)) s.pqAdded++;
+    if (c.from_score < 80 && c.to_score >= 80) s.ready++;
+  }
+  s.packages = moved.size;
+  return s;
+}
+
 /** Fix targets: classical-heavy packages weighted by reach (weekly downloads). */
 export async function fixTargets(db, limit = 50, offset = 0) {
   const { results } = await db
