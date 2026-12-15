@@ -1,6 +1,7 @@
 import { readTarGz, stripTopDir } from '../../core/tar.mjs';
 import { createAccumulator, scanText, finalize, scanTarball } from '../../core/scan.mjs';
 import { isScannable } from '../../core/rules.mjs';
+import { advise } from '../../core/advise.mjs';
 
 const decoder = new TextDecoder();
 const REPO_RE = /^(?:https?:\/\/)?(?:www\.)?github\.com\/([A-Za-z0-9-]{1,39})\/([A-Za-z0-9._-]{1,100}?)(?:\.git)?(?:\/(?:tree|blob)\/([^?#]+?))?\/?(?:[?#].*)?$/;
@@ -27,7 +28,7 @@ async function indexLookup(db, names) {
   for (let i = 0; i < unique.length; i += 90) {
     const chunk = unique.slice(i, i + 90);
     const { results } = await db
-      .prepare(`SELECT name, score, worst, weekly, rank FROM packages WHERE name IN (${chunk.map(() => '?').join(',')})`)
+      .prepare(`SELECT name, version, score, worst, weekly, rank FROM packages WHERE name IN (${chunk.map(() => '?').join(',')})`)
       .bind(...chunk)
       .all();
     out.push(...results);
@@ -108,31 +109,67 @@ export async function scanRepo(db, input) {
   return save(db, 'repo', target, result);
 }
 
+const addVer = (map, name, version) => {
+  if (!name || !/^\d+\.\d+\.\d+/.test(String(version || ''))) return;
+  if (!map.has(name)) map.set(name, []);
+  map.get(name).push(String(version));
+};
+
 export function parseLockfile(text, filename = '') {
-  const names = new Set();
+  const versions = new Map();
   const t = text.trim();
   if (t.startsWith('{')) {
     const j = JSON.parse(t);
     if (j.packages) {
-      for (const k of Object.keys(j.packages)) {
+      for (const [k, v] of Object.entries(j.packages)) {
         const i = k.lastIndexOf('node_modules/');
-        if (i !== -1) names.add(k.slice(i + 13));
+        if (i !== -1) addVer(versions, k.slice(i + 13), v?.version);
       }
     }
     if (j.dependencies) {
       const walk = (deps) => {
-        for (const [n, v] of Object.entries(deps || {})) { names.add(n); if (v?.dependencies) walk(v.dependencies); }
+        for (const [n, v] of Object.entries(deps || {})) {
+          addVer(versions, n, typeof v?.version === 'string' ? v.version.split(' ')[0] : '');
+          if (v?.dependencies) walk(v.dependencies);
+        }
       };
       walk(j.dependencies);
     }
-    return { format: 'package-lock.json', names: [...names] };
+    return { format: 'package-lock.json', names: [...versions.keys()], versions: Object.fromEntries(versions) };
   }
   if (/lockfileVersion:/.test(t) || /pnpm/i.test(filename)) {
-    for (const m of t.matchAll(/^\s{2}['"]?\/?((?:@[^/\s'"]+\/)?[^@\s'"/:]+)@/gm)) names.add(m[1]);
-    return { format: 'pnpm-lock.yaml', names: [...names] };
+    for (const m of t.matchAll(/^ {2}['"]?((?:@[^/\s'"]+\/)?[^@\s'"/:]+)@(\d[^('":\s]*)/gm)) addVer(versions, m[1], m[2]);
+    for (const m of t.matchAll(/^ {2}\/((?:@[^/\s'"]+\/)?[^/\s'"]+)\/(\d[^:\s]*)/gm)) addVer(versions, m[1], m[2]);
+    return { format: 'pnpm-lock.yaml', names: [...versions.keys()], versions: Object.fromEntries(versions) };
   }
-  for (const m of t.matchAll(/^"?((?:@[^/\s"]+\/)?[^@\s",]+)@/gm)) names.add(m[1]);
-  return { format: 'yarn.lock', names: [...names] };
+  let block = null;
+  for (const line of t.split('\n')) {
+    if (/^\S.*:$/.test(line)) {
+      block = [...line.matchAll(/((?:@[^\s"',/]+\/)?[^\s"',@]+)@/g)].map((m) => m[1]);
+      continue;
+    }
+    const ver = line.match(/^\s+version:?\s+"?(\d+\.\d+\.\d+[^"\s]*)"?/);
+    if (ver && block) {
+      for (const n of block) addVer(versions, n, ver[1]);
+      block = null;
+    }
+  }
+  return { format: 'yarn.lock', names: [...versions.keys()], versions: Object.fromEntries(versions) };
+}
+
+const ACTION_RANK = { bump: 0, patch: 1, unscanned: 2, current: 3 };
+
+async function scoreMoves(db, names) {
+  const out = [];
+  for (let i = 0; i < names.length; i += 90) {
+    const chunk = names.slice(i, i + 90);
+    const { results } = await db
+      .prepare(`SELECT name, from_version, to_version, from_score, to_score, at FROM changes WHERE to_version IS NOT NULL AND name IN (${chunk.map(() => '?').join(',')}) ORDER BY at DESC`)
+      .bind(...chunk)
+      .all();
+    out.push(...results);
+  }
+  return out;
 }
 
 export async function scanLockfile(db, text, filename) {
@@ -141,6 +178,16 @@ export async function scanLockfile(db, text, filename) {
   try { parsed = parseLockfile(text, filename); } catch { throw new InputError('Could not read that file. Upload package-lock.json, pnpm-lock.yaml or yarn.lock.'); }
   if (!parsed.names.length) throw new InputError('No packages found. Upload package-lock.json, pnpm-lock.yaml or yarn.lock.');
   const deps = await indexLookup(db, parsed.names);
+  const moves = await scoreMoves(db, deps.map((d) => d.name));
+  for (const d of deps) {
+    const installed = parsed.versions[d.name] || [];
+    const move = moves.find((m) => m.name === d.name && installed.includes(m.from_version) && m.to_version === d.version);
+    const a = advise(d.name, installed, d.version, d.score, move);
+    d.installed = [...new Set(installed)];
+    d.action = a?.action || null;
+    d.advice = a?.text || null;
+  }
+  deps.sort((a, b) => (ACTION_RANK[a.action] ?? 9) - (ACTION_RANK[b.action] ?? 9) || a.score - b.score);
   const weights = deps.map((d) => d.score);
   const score = weights.length ? Math.round(weights.reduce((a, b) => a + b, 0) / weights.length) : null;
   const result = {

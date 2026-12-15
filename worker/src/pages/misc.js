@@ -281,6 +281,7 @@ score   = round(surface · (1 − share) + 100 · share)</code></pre>
 
 export function changelogPage() {
   const entries = [
+    ['2026-12-15', 'Lockfile bumps', 'A lockfile scan compares each installed version with the release the index scored. Behind that release, the report says to bump and gives the indexed score. Already on it and under 80, it says there is no newer release and the fix is in the calling code. The same text comes back from MCP check_dependencies.'],
     ['2026-12-15', 'TLS badge and switches', 'Any checked domain has a README / site badge at /badge/tls/<domain>.svg. When a domain on the TLS board changes its key exchange and two probes in a row agree, the switch is recorded on /tls and /changes, and in JSON at /api/tls/changes.'],
     ['2026-12-15', 'TLS check', 'Enter a domain on /tls: two TLS 1.3 ClientHello probes show whether a current browser gets X25519MLKEM768, whether the server accepts it at all, or whether it is classical only. A board of exchanges, wallets, RPCs, banks and developer services is re-checked every hour. JSON at /api/tls, MCP tool check_tls.'],
     ['2026-12-15', 'Fix code', 'Every signature, key-exchange, JWT and certificate finding opens runnable hybrid code in JavaScript, Go and Python, plus OpenSSL for certificates: ML-DSA-65 next to the classical signature, ML-KEM-768 + X25519, ML-DSA JWT and ML-DSA certificates. Each snippet runs as-is and prints true. MCP migration_guide returns the same code.'],

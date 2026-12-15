@@ -14,7 +14,7 @@ const HELP = `yselo ${VERSION} — find the cryptography quantum computers break
 Usage
   yselo [dir]                     scan a local directory (default .)
   yselo <owner/repo>              scan a public GitHub repository on yselo.com
-  yselo --lockfile <file>         rate every dependency in package-lock.json, pnpm-lock.yaml or yarn.lock
+  yselo --lockfile <file>         rate every dependency, and say whether to bump it or fix the calling code
   yselo mcp                       run as an MCP server over stdio for Cursor, Claude Code and other agents
 
 Options
@@ -115,7 +115,8 @@ function printLockfile(r) {
   console.log(`${bold('yselo')} ${r.target} ${dim(`· ${r.packages} packages, ${r.deps.length} in the index`)}`);
   console.log(`${bold(`Mean score ${r.score ?? '—'}`)} ${bandColor(r.score)(band(r.score))}\n`);
   for (const d of r.deps.slice(0, 25)) {
-    console.log(`  ${bandColor(d.score)(String(d.score).padStart(3))}  ${d.name.padEnd(36)} ${dim(d.worst ? RULE_BY_ID[d.worst]?.title || d.worst : '')}`);
+    console.log(`  ${bandColor(d.score)(String(d.score).padStart(3))}  ${(d.action || '').padEnd(9)} ${d.name}`);
+    if (d.advice) console.log(`       ${dim(d.advice)}`);
   }
   if (r.deps.length > 25) console.log(dim(`  … ${r.deps.length - 25} more`));
   if (r.url) console.log(`\nReport: ${r.url}`);

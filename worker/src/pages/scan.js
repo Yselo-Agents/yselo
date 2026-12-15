@@ -46,11 +46,14 @@ export async function scanPage(env, { error = '', value = '' } = {}) {
   });
 }
 
+const ACTION_LABEL = { bump: 'Bump', patch: 'Fix in your code', unscanned: 'Not scored yet', current: 'Current' };
+
 function depsTable(deps) {
   if (!deps.length) return '<p class="muted">None of the declared dependencies are in the index.</p>';
-  return `<table class="pkgs"><thead><tr><th scope="col">Dependency</th><th scope="col" class="num">Weekly</th><th scope="col">Score</th><th scope="col">Worst finding</th></tr></thead>
+  const rich = deps.some((d) => d.action);
+  return `<table class="pkgs"><thead><tr><th scope="col">Dependency</th>${rich ? '<th scope="col">Installed</th>' : ''}<th scope="col" class="num">Weekly</th><th scope="col">Score</th><th scope="col">${rich ? 'What to do' : 'Worst finding'}</th></tr></thead>
 <tbody>${deps
-    .map((d) => `<tr><td><a class="pkg" href="${pkgPath(d.name)}">${esc(d.name)}</a></td><td class="num">${fmtCompact(d.weekly)}</td><td>${scoreChip(d.score)}</td><td class="worst">${esc(ruleTitle(d.worst))}</td></tr>`)
+    .map((d) => `<tr><td><a class="pkg" href="${pkgPath(d.name)}">${esc(d.name)}</a></td>${rich ? `<td class="mono">${esc((d.installed || []).join(', ') || '—')}</td>` : ''}<td class="num">${fmtCompact(d.weekly)}</td><td>${scoreChip(d.score)}</td><td class="${rich ? 'advice' : 'worst'}">${rich ? `<b class="act act-${esc(d.action || '')}">${esc(ACTION_LABEL[d.action] || '')}</b> ${esc(d.advice || '')}` : esc(ruleTitle(d.worst))}</td></tr>`)
     .join('')}</tbody></table>`;
 }
 
@@ -66,6 +69,7 @@ export function reportPage(id, r) {
       <div><dt>Packages in lockfile</dt><dd>${fmtInt(r.packages)}</dd></div>
       <div><dt>In the index</dt><dd>${fmtInt(r.deps.length)}</dd></div>
       <div><dt>Scoring under 50</dt><dd>${fmtInt(blockers.length)}</dd></div>
+      <div><dt>Behind the index</dt><dd>${fmtInt(r.deps.filter((d) => d.action === 'bump').length)}</dd></div>
       <div><dt>Mean score</dt><dd>${r.score ?? '—'}</dd></div>
       <div><dt>Checked</dt><dd>${fmtDate(r.scannedAt)}</dd></div>
     </dl>
@@ -73,7 +77,7 @@ export function reportPage(id, r) {
   </header>
   <section class="block">
     <h2 class="h2">Dependencies that block migration</h2>
-    <p class="muted">Lowest score first. These ship classical cryptography that your product inherits.</p>
+    <p class="muted">The score belongs to the indexed release. Bump when the lockfile is behind it. When the lockfile is already on it and the score is under 80, there is no newer release to wait for: the fix is in the code that calls the package.</p>
     ${depsTable(r.deps)}
   </section>
 </article>`;

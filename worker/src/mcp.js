@@ -33,7 +33,7 @@ const TOOLS = [
   {
     name: 'check_dependencies',
     title: 'Check a lockfile',
-    description: 'Matches every package in a package-lock.json, pnpm-lock.yaml or yarn.lock against the index and returns the dependencies that carry the most quantum-vulnerable cryptography, lowest score first.',
+    description: 'Matches every package in a package-lock.json, pnpm-lock.yaml or yarn.lock against the index. For each indexed dependency it says whether the installed version is behind the scored release (bump), already on a release that still scores under 80 (fix the calling code), or current.',
     inputSchema: {
       type: 'object',
       properties: { lockfile: { type: 'string', description: 'Full text of the lockfile' }, filename: { type: 'string', description: 'package-lock.json, pnpm-lock.yaml or yarn.lock' } },
@@ -94,8 +94,9 @@ function findingLines(findings, { link = null, samples = 3 } = {}) {
 }
 
 function depLines(deps, n = 10) {
-  const low = [...(deps || [])].sort((a, b) => a.score - b.score).slice(0, n);
-  return low.map((d) => `- ${d.name}: ${d.score}/100${d.worst ? `, worst ${ruleTitle(d.worst)}` : ''} ${SITE}${pkgPath(d.name)}`).join('\n');
+  const rank = { bump: 0, patch: 1, unscanned: 2, current: 3 };
+  const low = [...(deps || [])].sort((a, b) => (rank[a.action] ?? 9) - (rank[b.action] ?? 9) || a.score - b.score).slice(0, n);
+  return low.map((d) => `- ${d.name}: ${d.score}/100${d.advice ? `. ${d.advice}` : d.worst ? `, worst ${ruleTitle(d.worst)}` : ''} ${SITE}${pkgPath(d.name)}`).join('\n');
 }
 
 async function openBounties() {

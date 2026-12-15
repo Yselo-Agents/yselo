@@ -78,7 +78,7 @@ export function page({ title, description, path, active, body, og = '/og/home.pn
 <link rel="apple-touch-icon" href="/brand/apple-touch-icon.png">
 <link rel="preload" href="/fonts/host-grotesk.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/spline-sans-mono.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/site.css?v=6">
+<link rel="stylesheet" href="/site.css?v=7">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Yselo">
 <meta property="og:title" content="${esc(fullTitle)}">
