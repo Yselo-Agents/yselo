@@ -43,7 +43,23 @@ export function callSiteStrip(findings, label) {
   return stripSvg(values, { height: 56, gap: values.length > 120 ? 0 : 1.5, label });
 }
 
-export function findingsTable(findings, { linkSource = null } = {}) {
+// `bounty`: { pkg, open: { [rule]: [{ id, amount }] } } adds fund / claim actions for fixable classical findings.
+function bountyActions(f, title, bounty) {
+  if (!bounty || f.severity === 'pq' || f.rule.startsWith('evm-')) return '';
+  const label = `${bounty.pkg} · ${title}`;
+  const open = (bounty.open[f.rule] || [])
+    .map((b) => `<button class="bounty-open" type="button" data-claim="${b.id}" data-label="${esc(label)}">${fmtEth(b.amount)} ETH bounty · Claim</button>`)
+    .join('');
+  return `<div class="bounty-actions">${open}<button class="btn btn-line btn-sm" type="button" data-fund="npm:${esc(bounty.pkg)}#${esc(f.rule)}" data-pkg="${esc(bounty.pkg)}" data-rule="${esc(title)}">Fund a fix</button></div>`;
+}
+
+const fmtEth = (wei) => {
+  const s = BigInt(wei).toString().padStart(19, '0');
+  const frac = s.slice(-18, -14).replace(/0+$/, '');
+  return frac ? `${s.slice(0, -18)}.${frac}` : s.slice(0, -18);
+};
+
+export function findingsTable(findings, { linkSource = null, bounty = null } = {}) {
   if (!findings.length) return '<p class="muted">No signing, key-exchange or post-quantum code was found.</p>';
   return `<div class="findings">${findings
     .map((f) => {
@@ -64,6 +80,7 @@ export function findingsTable(findings, { linkSource = null } = {}) {
   </header>
   <ul class="samples">${samples}</ul>
   ${r?.path ? `<p class="path"><span>Migration path</span>${esc(r.path)}</p>` : ''}
+  ${bountyActions(f, r?.title || f.rule, bounty)}
 </section>`;
     })
     .join('')}</div>`;

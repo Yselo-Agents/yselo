@@ -6,6 +6,7 @@ export const CONFIG = {
   chainId: 4663,
   chainName: 'Robinhood Chain',
   explorer: 'https://robinhoodchain.blockscout.com',
+  rpc: 'https://rpc.mainnet.chain.robinhood.com',
   pons: 'https://ponsfamily.com/launchpad/0x230e87c84c674ed36b4974af85d1aad0cf5b4ba9',
   links: {
     x: 'https://x.com/yselorobin',

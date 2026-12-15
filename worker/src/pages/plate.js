@@ -1,6 +1,8 @@
 import { page } from '../layout.js';
 import { band, callSiteStrip, caption, findingsTable, scoreChip } from '../components.js';
 import { getPackage, packageHistory } from '../db.js';
+import { CONFIG } from '../config.js';
+import { bountyState } from '../chain.js';
 import { esc, fmtCompact, fmtDate, fmtInt, pkgPath, plateNo, scoreColor, stripSvg } from '../lib.js';
 
 function repoUrl(raw) {
@@ -12,7 +14,14 @@ export async function platePage(env, name) {
   const db = env.DB;
   const p = await getPackage(db, name);
   if (!p) return null;
-  const history = await packageHistory(db, name);
+  const [history, chain] = await Promise.all([packageHistory(db, name), CONFIG.contracts.YseloBounties ? bountyState().catch(() => null) : null]);
+  const bounty = CONFIG.contracts.YseloBounties ? { pkg: p.name, open: {} } : null;
+  const now = Date.now() / 1000;
+  for (const b of chain?.bounties || []) {
+    const m = /^npm:(.+)#([\w-]+)$/.exec(b.target);
+    if (b.status !== 1 || b.deadline < now || !m || m[1] !== p.name) continue;
+    (bounty.open[m[2]] ||= []).push(b);
+  }
   const b = band(p.score);
   const repo = repoUrl(p.repository);
   const npmUrl = `https://www.npmjs.com/package/${p.name}/v/${p.version}`;
@@ -47,7 +56,7 @@ export async function platePage(env, name) {
 
   <section class="block">
     <h2 class="h2">Findings</h2>
-    ${findingsTable(p.findings, { linkSource: unpkg })}
+    ${findingsTable(p.findings, { linkSource: unpkg, bounty })}
   </section>
 
   <section class="block cols-2">
@@ -82,6 +91,7 @@ export async function platePage(env, name) {
     active: '/index',
     body,
     og: '/og/index.png',
+    scripts: bounty ? ['/bounty.js?v=1'] : [],
   });
 }
 

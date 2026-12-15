@@ -76,7 +76,7 @@ export function page({ title, description, path, active, body, og = '/og/home.pn
 <link rel="apple-touch-icon" href="/brand/apple-touch-icon.png">
 <link rel="preload" href="/fonts/host-grotesk.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/spline-sans-mono.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/site.css?v=1">
+<link rel="stylesheet" href="/site.css?v=2">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Yselo">
 <meta property="og:title" content="${esc(fullTitle)}">
@@ -87,7 +87,7 @@ export function page({ title, description, path, active, body, og = '/og/home.pn
 ${CONFIG.links.x ? `<meta name="twitter:site" content="@${esc(CONFIG.links.x.split('/').pop())}">` : ''}
 <meta name="twitter:image" content="${site}${og}">
 <meta name="theme-color" content="#F2F5F7">
-<script>window.YSELO={ca:"${CONFIG.ca}",chainId:${CONFIG.chainId}};</script>
+<script>window.YSELO=${JSON.stringify({ ca: CONFIG.ca, chainId: CONFIG.chainId, chainName: CONFIG.chainName, ticker: CONFIG.ticker, explorer: CONFIG.explorer, rpc: CONFIG.rpc, pons: CONFIG.pons, bounties: CONFIG.contracts.YseloBounties || null })};</script>
 ${jsonld ? `<script type="application/ld+json">${JSON.stringify(jsonld)}</script>` : ''}
 </head>
 <body>

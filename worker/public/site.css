@@ -204,6 +204,28 @@ td.num, th.num { text-align: right; padding-right: 20px; }
 .samples code { background: var(--sheet); padding: 1px 6px; border: 1px solid var(--rule-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .path { font-size: 14.5px; color: var(--ink-2); margin: 0; max-width: 90ch; }
 .path span { font: 12px var(--mono); color: var(--ink); margin-right: 10px; }
+.bounty-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.bounty-open { height: 30px; padding: 0 12px; border-radius: 6px; border: 1px solid var(--merge); background: #E7F5F0; color: #0A6B50; font: 500 13.5px var(--sans); cursor: pointer; }
+.bounty-open:hover { background: #D5EEE5; }
+
+.wallet-dialog { width: min(520px, calc(100vw - 32px)); border: 1px solid var(--rule); border-radius: 10px; padding: 28px; background: var(--sheet); color: var(--ink); box-shadow: 0 24px 60px rgba(12, 27, 42, .22); }
+.wallet-dialog::backdrop { background: rgba(10, 42, 79, .35); }
+.wallet-dialog h2 { font-size: 24px; margin: 0 0 6px; }
+.wd-close { position: absolute; top: 14px; right: 14px; }
+.wd-close button { font: 12.5px var(--mono); border: 0; background: none; color: var(--ink-3); cursor: pointer; }
+.wd-target { margin: 0 0 12px; color: var(--ink-2); }
+.wd-note { font-size: 14.5px; color: var(--ink-2); margin: 0 0 18px; }
+.wd-form { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
+.wd-form label { display: grid; gap: 6px; font: 12.5px var(--mono); color: var(--ink-2); flex: 1 1 140px; }
+.wd-form label.wide { flex-basis: 100%; }
+.wd-form input, .wd-form select { height: 40px; border: 1px solid var(--rule); border-radius: 6px; padding: 0 10px; font: 15px var(--sans); color: var(--ink); background: var(--ground); }
+.wd-form input:focus, .wd-form select:focus { outline: 2px solid var(--p5); outline-offset: 1px; }
+.wd-form .btn:disabled { opacity: .55; cursor: progress; }
+.wd-meta { font: 12px var(--mono); color: var(--ink-3); margin: 14px 0 0; word-break: break-all; }
+.wd-status { font-size: 14px; margin: 14px 0 0; min-height: 1.4em; color: var(--ink-2); }
+.wd-status.ok { color: var(--merge); }
+.wd-status.err { color: var(--alert); }
+.wd-status + .btn { margin-top: 10px; }
 
 .chips { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 6px; }
 .chips a { display: inline-block; font: 13px var(--mono); padding: 3px 8px; border: 1px solid var(--rule); background: var(--sheet); text-decoration: none; }

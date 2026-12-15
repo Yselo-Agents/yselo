@@ -15,14 +15,21 @@ function bountyTarget(t) {
   return `<a href="${pkgPath(m[1])}">${esc(m[1])}</a>${m[2] ? ` <span class="muted">${esc(ruleTitle(m[2]))}</span>` : ''}`;
 }
 
+function targetLabel(t) {
+  const m = /^npm:(.+)#(.+)$/.exec(t);
+  return m ? `${m[1]} · ${ruleTitle(m[2])}` : t;
+}
+
 async function bountyBoard() {
   let s;
   try { s = await bountyState(); } catch { return ''; }
   if (!s) return '';
   const addr = CONFIG.contracts.YseloBounties;
   const open = s.bounties.filter((b) => b.status === 1);
+  const now = Date.now() / 1000;
+  const claimable = (b) => b.status === 1 && b.deadline >= now;
   const bountyRows = s.bounties
-    .map((b) => `<tr><td class="mono">${b.id}</td><td>${bountyTarget(b.target)}</td><td class="num">${fmtUnits(b.amount)} ETH</td><td>${fmtDate(new Date(b.deadline * 1000).toISOString())}</td><td>${BOUNTY_STATUS[b.status]}</td></tr>`)
+    .map((b) => `<tr><td class="mono">${b.id}</td><td>${bountyTarget(b.target)}</td><td class="num">${fmtUnits(b.amount)} ETH</td><td>${fmtDate(new Date(b.deadline * 1000).toISOString())}</td><td>${BOUNTY_STATUS[b.status]}</td><td>${claimable(b) ? `<button class="btn btn-sm" type="button" data-claim="${b.id}" data-label="${esc(targetLabel(b.target))} · ${fmtUnits(b.amount)} ETH">Claim</button>` : ''}</td></tr>`)
     .join('');
   const claimRows = s.claims
     .map((c) => `<tr><td class="mono">${c.id}</td><td class="mono">${c.bountyId}</td><td>${addrLink(c.solver)}</td><td class="num">${fmtUnits(c.stake, 18, 0)}</td><td>${CLAIM_STATUS[c.status]}</td></tr>`)
@@ -37,9 +44,9 @@ async function bountyBoard() {
     <div><dt>Claim stake</dt><dd>${fmtUnits(s.baseStake, 18, 0)} $${CONFIG.ticker}</dd></div>
     <div><dt>Stake burned for spam</dt><dd>${fmtUnits(s.totalSlashed, 18, 0)}</dd></div>
   </dl>
-  ${s.bounties.length ? `<table class="pkgs"><thead><tr><th>#</th><th>Target</th><th class="num">Bounty</th><th>Deadline</th><th>Status</th></tr></thead><tbody>${bountyRows}</tbody></table>` : '<p class="muted">The first bounties are being funded.</p>'}
+  ${s.bounties.length ? `<table class="pkgs"><thead><tr><th>#</th><th>Target</th><th class="num">Bounty</th><th>Deadline</th><th>Status</th><th><span class="sr-only">Action</span></th></tr></thead><tbody>${bountyRows}</tbody></table>` : '<p class="muted">The first bounties are being funded.</p>'}
   ${s.claims.length ? `<h3 class="h3">Claims</h3><table class="pkgs"><thead><tr><th>#</th><th>Bounty</th><th>Solver</th><th class="num">Stake</th><th>Verdict</th></tr></thead><tbody>${claimRows}</tbody></table>` : ''}
-  <p class="small muted">To claim: approve the stake to the contract, then call <code>claim(bountyId, pullRequestUrl)</code>. Each merged fix lowers your next stake by 10%, down to 25% of the base. Verdicts are recorded by the attester ${addrLink(s.attester)} with the GitHub URL they were read from.</p>
+  <p class="small muted">Claim asks for the pull request URL, then your wallet signs two transactions on ${CONFIG.chainName}: approve the stake, then claim. To fund a new bounty, open any package below and press Fund a fix under the finding. Each merged fix lowers your next stake by 10%, down to 25% of the base. Verdicts are recorded by the attester ${addrLink(s.attester)} with the GitHub URL they were read from.</p>
 </section>`;
 }
 
@@ -89,6 +96,7 @@ ${board}
     path: '/bounties',
     active: '/bounties',
     body,
+    scripts: board ? ['/bounty.js?v=1'] : [],
   });
 }
 
@@ -248,6 +256,8 @@ score   = round(surface · (1 − share) + 100 · share)</code></pre>
 
 export function changelogPage() {
   const entries = [
+    ['2026-12-15', 'Bounties from the site', 'Every fixable finding on a package page has Fund a fix: lock ETH against it in one wallet transaction. Open bounties show on the finding and on Fix targets with Claim: paste the pull request, approve the $YSELO stake, claim.'],
+    ['2026-12-14', 'CLI, GitHub Action and YseloBounties', 'npx yselo-cli scans locally with SARIF output; Yselo-Agents/yselo@v0 runs it in CI; YseloBounties deployed and verified on Robinhood Chain.'],
     ['2026-12-12', 'Index v1', 'First snapshot of the npm Readiness Index; repository and lockfile scanning; CycloneDX CBOM export; README badges; HTTP API.'],
   ];
   const body = `
