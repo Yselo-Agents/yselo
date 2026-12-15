@@ -38,7 +38,7 @@ HTTP API (no key): [yselo.com/docs](https://yselo.com/docs#api).
 | `action.yml` | GitHub Action: score, job summary, optional SARIF upload, fail below `min-score`. |
 | `crawler/` | Builds the npm index: candidate search, tarball scan, dependency graph, snapshot. |
 | `worker/` | Cloudflare Worker + D1 behind yselo.com: pages, API, repo and lockfile scans, badges, CycloneDX CBOM, 15-minute rescans and daily history. |
-| `contracts/` | `YseloBounties` and `YseloFeeBurner` for Robinhood Chain, with tests. |
+| `contracts/` | `YseloBounties` for Robinhood Chain, with tests. |
 
 ## Score
 
@@ -60,7 +60,7 @@ score   = round(surface · (1 − P/(P+C)) + 100 · P/(P+C))
 | Rejected | — | returned |
 | Spam | — | sent to `0x…dEaD`, next stake +50% |
 
-Unanswered claims can be withdrawn after 30 days; sponsors can take unpaid ETH back after the deadline. The 5% fee and the token's creator fees go to `YseloFeeBurner`, where anyone can call `run()` once an hour: 30% buys $YSELO in its Uniswap v4 pool and burns it.
+Unanswered claims can be withdrawn after 30 days; sponsors can take unpaid ETH back after the deadline.
 
 ```sh
 cd contracts && npm install
@@ -70,7 +70,12 @@ npm test              # terminal 2
 
 ## Deployed
 
-Contract addresses are in `deployments.json` once deployed, verified on Sourcify (chain 4663).
+Robinhood Chain (4663). `YseloBounties` is verified on [Sourcify](https://repo.sourcify.dev/4663/0x6020bd1e43cd7905e8663700c75769c9bb030cd1).
+
+| | Address |
+|---|---|
+| $YSELO | [`0x230e87c84c674ed36b4974af85d1aad0cf5b4ba9`](https://robinhoodchain.blockscout.com/token/0x230e87c84c674ed36b4974af85d1aad0cf5b4ba9) · [Pons](https://ponsfamily.com/launchpad/0x230e87c84c674ed36b4974af85d1aad0cf5b4ba9) |
+| YseloBounties | [`0x6020bd1e43cd7905e8663700c75769c9bb030cd1`](https://robinhoodchain.blockscout.com/address/0x6020bd1e43cd7905e8663700c75769c9bb030cd1) |
 
 ## Local
 

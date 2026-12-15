@@ -97,7 +97,6 @@ async function tokenUse() {
   if (!b) return '';
   let s = null;
   try { s = await bountyState(); } catch {}
-  const f = CONFIG.contracts.YseloFeeBurner;
   return `
 <section class="wrap block">
   <h2 class="h2">What $${CONFIG.ticker} does</h2>
@@ -105,9 +104,8 @@ async function tokenUse() {
     <li><span>01</span><h3>Stake to claim</h3><p>Claiming a fix bounty locks ${s ? fmtUnits(s.baseStake, 18, 0) : 'a fixed amount of'} $${CONFIG.ticker} in <a href="${CONFIG.explorer}/address/${esc(b)}" rel="noopener">YseloBounties</a> until the pull request gets a verdict.</p></li>
     <li><span>02</span><h3>Merged pays</h3><p>The solver receives the sponsor's ETH and the stake back. Each merged fix lowers the next stake by 10%, down to 25%.</p></li>
     <li><span>03</span><h3>Spam burns</h3><p>A pull request marked spam sends its stake to 0x…dEaD, and that solver's next stake is 50% higher.</p></li>
-    ${f ? `<li><span>04</span><h3>Fees buy and burn</h3><p>Creator fees and 5% of every paid bounty go to <a href="${CONFIG.explorer}/address/${esc(f)}" rel="noopener">YseloFeeBurner</a>. Once an hour anyone can call <code>run()</code>: 30% buys $${CONFIG.ticker} in its pool and burns it.</p></li>` : ''}
   </ol>
-  ${s && f ? `<dl class="facts"><div><dt>Burned by fees</dt><dd>${fmtUnits(s.burned, 18, 0)}</dd></div><div><dt>ETH spent on burns</dt><dd>${fmtUnits(s.burnEth)}</dd></div><div><dt>Burn runs</dt><dd>${fmtInt(s.burnRuns)}</dd></div><div><dt>Burned for spam</dt><dd>${fmtUnits(s.totalSlashed, 18, 0)}</dd></div></dl>` : ''}
+  ${s ? `<dl class="facts"><div><dt>Burned for spam</dt><dd>${fmtUnits(s.totalSlashed, 18, 0)}</dd></div></dl>` : ''}
 </section>`;
 }
 

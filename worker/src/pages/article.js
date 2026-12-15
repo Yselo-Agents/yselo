@@ -24,7 +24,6 @@ export async function articlePage(env) {
     ? `<ul>${open.map((b) => `<li>${targetCell(b.target)}: ${fmtUnits(b.amount)} ETH, open until ${fmtDate(new Date(b.deadline * 1000).toISOString())}.</li>`).join('')}</ul>`
     : '';
   const bountiesAddr = CONFIG.contracts.YseloBounties;
-  const burnerAddr = CONFIG.contracts.YseloFeeBurner;
   const contractLink = (addr, label) =>
     addr ? `<a href="${CONFIG.explorer}/address/${esc(addr)}" rel="noopener">${label}</a>` : label;
 
@@ -64,7 +63,8 @@ npx yselo-cli --min-score 50 --sarif yselo.sarif</code></pre>
   ${open.length ? `<p>${fmtInt(open.length)} bounties are open, ${fmtUnits(openEth)} ETH in total, held by ${contractLink(bountiesAddr, 'YseloBounties')} on Robinhood Chain. The contract is verified on <a href="https://repo.sourcify.dev/${CONFIG.chainId}/${esc(bountiesAddr)}" rel="noopener">Sourcify</a>.</p>${bountyList}` : `<p>Bounties are held by ${contractLink(bountiesAddr, 'YseloBounties')} and listed on <a href="/bounties">Fix targets</a>.</p>`}
   <p>A sponsor locks ETH against one finding. A solver stakes ${bounties ? fmtUnits(bounties.baseStake, 18, 0) : '25,000'} $YSELO, links a pull request, and the attester records a verdict read from GitHub, with the URL it came from.</p>
   <p>Merged, the solver receives the bounty minus 5 percent and the stake back. Each merged fix lowers the next stake by 10 percent, down to a quarter of the base. Rejected, the stake comes back and the bounty stays open. Marked spam, the stake is sent to 0x…dEaD and the next stake is 50 percent higher.</p>
-  <p>A claim left for 30 days can be withdrawn by the solver. After the deadline, ETH that was never paid returns to the sponsor. The 5 percent and the creator fees go to ${contractLink(burnerAddr, 'YseloFeeBurner')}. Once an hour anyone can call <code>run()</code>: 30 percent buys $YSELO in its pool and burns it. Both contracts and the current bounties are on the <a href="/token">token page</a>.</p>
+  <p>A claim left for 30 days can be withdrawn by the solver. After the deadline, ETH that was never paid returns to the sponsor. The contract and the current bounties are on the <a href="/token">token page</a>.</p>
+  <p>$YSELO trades on <a href="${esc(CONFIG.pons)}" rel="noopener">Pons</a>. Contract: ${contractLink(CONFIG.ca, `<code>${esc(CONFIG.ca)}</code>`)}.</p>
 </article>`;
 
   return page({
