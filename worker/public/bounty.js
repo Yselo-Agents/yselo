@@ -1,6 +1,6 @@
 (() => {
   const cfg = window.YSELO || {};
-  if (!cfg.bounties || !document.querySelector('[data-fund], [data-claim]')) return;
+  if (!cfg.bounties || !document.querySelector('[data-fund], [data-claim], [data-claim-row]')) return;
 
   const CHAIN_HEX = '0x' + Number(cfg.chainId).toString(16);
   const SEL = {
@@ -8,7 +8,7 @@
     balanceOf: '70a08231', stakeFor: '4bf69206',
   };
   const h = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-  const PR_RE = /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/\d+$/;
+  const PR_RE = /^https:\/\/github\.com\/([\w.-]+)\/([\w.-]+)\/pull\/(\d+)\/?$/;
 
   // ABI
   const word = (n) => BigInt(n).toString(16).padStart(64, '0');
@@ -36,6 +36,72 @@
     const frac = s.slice(-18, -18 + dp).replace(/0+$/, '');
     return frac ? `${int}.${frac}` : int;
   };
+
+  // Claim rules: logs from the chain RPC, pull requests from the GitHub API, rules from core/claimcheck.mjs
+  const FROM_BLOCK = 137717470;
+  const SPAN = 9000000;
+  const TOPIC = {
+    funded: '0x578283e360ed535154e43e4b850c925668e4aa2bd1a63bcf075212cceb77512f',
+    claimed: '0xcde406fbd4cef2ce0041664812576b2ae5bd8b24a742926a11c5b4859fb7bb3a',
+  };
+  const rules = import('/claimcheck.mjs');
+  const chain = async (method, params) => {
+    const out = await (await fetch(cfg.rpc, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) })).json();
+    if (out.error) throw new Error(out.error.message);
+    return out.result;
+  };
+  const events = {};
+  function eventFor(kind, id) {
+    return (events[kind + id] ??= (async () => {
+      const head = Number(await chain('eth_blockNumber', []));
+      for (let from = FROM_BLOCK; from <= head; from += SPAN) {
+        const logs = await chain('eth_getLogs', [{ address: cfg.bounties, topics: [TOPIC[kind], '0x' + word(id)], fromBlock: '0x' + from.toString(16), toBlock: '0x' + Math.min(from + SPAN - 1, head).toString(16) }]);
+        if (!logs.length) continue;
+        const block = await chain('eth_getBlockByNumber', [logs[0].blockNumber, false]);
+        return { at: Number(block.timestamp) * 1000, data: logs[0].data };
+      }
+      return null;
+    })());
+  }
+  const logString = (data, i) => {
+    const hex = data.slice(2);
+    const off = Number(BigInt('0x' + hex.slice(i * 64, i * 64 + 64))) * 2;
+    const len = Number(BigInt('0x' + hex.slice(off, off + 64)));
+    return new TextDecoder().decode(Uint8Array.from(hex.slice(off + 64, off + 64 + len * 2).match(/../g) || [], (b) => parseInt(b, 16)));
+  };
+  const prs = {};
+  function fetchPr(url) {
+    const m = PR_RE.exec(url);
+    return (prs[url] ??= fetch(`https://api.github.com/repos/${m[1]}/${m[2]}/pulls/${m[3]}`, { headers: { accept: 'application/vnd.github+json' } }).then((r) => {
+      if (r.status === 404) throw new Error('GitHub has no public pull request at that URL.');
+      if (!r.ok) throw new Error('GitHub did not answer. Try again in a minute.');
+      return r.json();
+    }));
+  }
+  async function checkPr({ bountyId, url, wallet, repo }) {
+    const [{ claimChecks }, funded, pr] = await Promise.all([rules, eventFor('funded', bountyId), fetchPr(url)]);
+    if (!funded) throw new Error('The funding transaction for this bounty was not found.');
+    return claimChecks({ url, pr, wallet, fundedAt: funded.at, repo: repo || null });
+  }
+
+  const RULE_LABEL = { repo: 'other repository', after: 'opened before funding', wallet: 'wallet not in description', state: 'closed unmerged' };
+  document.querySelectorAll('[data-claim-row]').forEach(async (row) => {
+    try {
+      const ev = await eventFor('claimed', row.dataset.claimRow);
+      if (!ev) return;
+      const url = logString(ev.data, 1);
+      const m = PR_RE.exec(url);
+      const prCell = row.querySelector('[data-pr]');
+      prCell.innerHTML = m ? `<a href="${h(url)}" rel="noopener">${h(m[1])}/${h(m[2])}#${m[3]}</a>` : h(url);
+      if (!m) return;
+      const r = await checkPr({ bountyId: row.dataset.bounty, url, wallet: row.dataset.solver, repo: row.dataset.repo });
+      if (r.author) prCell.insertAdjacentHTML('beforeend', ` <span class="muted">by ${h(r.author)}</span>`);
+      const title = h(r.checks.map((c) => c.text).join(' '));
+      row.querySelector('[data-rules]').innerHTML = r.ok
+        ? `<span class="verdict v-hybrid" title="${title}">All met</span>`
+        : `<span class="verdict v-classical" title="${title}">Fails</span> <span class="small">${r.checks.filter((c) => !c.ok).map((c) => RULE_LABEL[c.id]).join(', ')}</span>`;
+    } catch {}
+  });
 
   // Wallet
   const eth = () => window.ethereum;
@@ -142,11 +208,12 @@
     open(`
 <h2>Claim bounty #${id}</h2>
 <p class="wd-target">${h(btn.dataset.label)}</p>
-<p class="wd-note">Link the pull request that fixes the finding. Claiming stakes $${cfg.ticker} until the attester reads the verdict on GitHub: merged pays the bounty and returns the stake, rejected returns the stake, spam burns it.</p>
+<p class="wd-note">Link your pull request. It has to be in the package repository, opened after the bounty was funded, and name your wallet address in its description. These are checked on GitHub before anything is signed. Claiming then stakes $${cfg.ticker} until the attester reads the verdict: merged pays the bounty and returns the stake, rejected returns the stake, spam burns it.</p>
 <form class="wd-form" novalidate>
   <label class="wide">Pull request<input name="pr" placeholder="https://github.com/owner/repo/pull/123" autocomplete="off"></label>
-  <button class="btn" type="submit">Connect and claim</button>
+  <button class="btn" type="submit">Connect, check and claim</button>
 </form>
+<ul class="wd-checks" data-checks></ul>
 <p class="wd-meta" data-stake></p>`);
     const form = dlg.querySelector('.wd-form');
     form.addEventListener('submit', async (e) => {
@@ -157,6 +224,11 @@
       busy(submit, true);
       try {
         await connect();
+        status('Checking the pull request on GitHub');
+        const chk = await checkPr({ bountyId: id, url: pr, wallet: account, repo: btn.dataset.repo });
+        const list = dlg.querySelector('[data-checks]');
+        list.innerHTML = chk.checks.map((c) => `<li class="${c.ok ? 'ok' : 'err'}">${c.ok ? 'Met' : 'Fails'}: ${h(c.text)}</li>`).join('');
+        if (!chk.ok) return status('Nothing was signed. Fix the failing rule and press the button again.', null, 'err');
         status('Reading your stake');
         const [stake, bal, allowance] = await Promise.all([
           read(cfg.bounties, enc.stakeFor(account)),

@@ -217,7 +217,7 @@ const handlers = {
         const [pkg, rule] = b.target.replace(/^npm:/, '').split('#');
         return `- #${b.id}: ${fmtUnits(b.amount)} ETH, ${pkg}, ${ruleTitle(rule)}, open until ${new Date(b.deadline * 1000).toISOString().slice(0, 10)} ${SITE}${pkgPath(pkg)}`;
       }),
-      `\nA merged pull request that removes the finding pays the bounty minus 5%. Claiming stakes $${CONFIG.ticker}: ${SITE}/bounties`,
+      `\nA merged pull request that removes the finding pays the bounty minus 5%. The pull request must be in the package repository, opened after the bounty was funded, and name the claiming wallet address in its description. Claiming stakes $${CONFIG.ticker}: ${SITE}/bounties`,
     ].join('\n');
   },
 };

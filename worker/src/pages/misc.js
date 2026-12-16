@@ -5,6 +5,7 @@ import { caption, pager, ruleTitle, scoreChip, SEV_LABEL } from '../components.j
 import { BANDS, fixTargets, liveStats } from '../db.js';
 import { esc, fmtCompact, fmtDate, fmtInt, pkgPath, stripSvg } from '../lib.js';
 import { bountyState, fmtUnits, BOUNTY_STATUS, CLAIM_STATUS } from '../chain.js';
+import { repoOf } from '../../../core/claimcheck.mjs';
 
 // yselo-cli with the `mcp` subcommand is on npm.
 const CLI_MCP = true;
@@ -23,19 +24,36 @@ function targetLabel(t) {
   return m ? `${m[1]} · ${ruleTitle(m[2])}` : t;
 }
 
-async function bountyBoard() {
+async function repos(db, targets) {
+  const names = [...new Set(targets.map((t) => /^npm:(.+)#/.exec(t)?.[1]).filter(Boolean))];
+  if (!names.length) return {};
+  const { results } = await db.prepare(`SELECT name, repository FROM packages WHERE name IN (${names.map(() => '?').join(',')})`).bind(...names).all();
+  return Object.fromEntries(results.map((r) => [`npm:${r.name}`, repoOf(r.repository)]));
+}
+const repoFor = (map, target) => map[target.split('#')[0]] || '';
+
+export const CLAIM_RULES = `<ol class="plain claim-rules">
+    <li>The pull request is in the repository of the package named in the bounty.</li>
+    <li>It was opened after the bounty was funded.</li>
+    <li>Its description contains the claiming wallet address. Only the author and the maintainers can edit a pull request, so this ties the wallet to the work.</li>
+    <li>It is merged by the maintainers and removes the finding.</li>
+  </ol>`;
+
+async function bountyBoard(db) {
   let s;
   try { s = await bountyState(); } catch { return ''; }
   if (!s) return '';
+  const repoMap = await repos(db, s.bounties.map((b) => b.target));
+  const bountyRepo = (id) => repoFor(repoMap, s.bounties.find((b) => b.id === id)?.target || '');
   const addr = CONFIG.contracts.YseloBounties;
   const open = s.bounties.filter((b) => b.status === 1);
   const now = Date.now() / 1000;
   const claimable = (b) => b.status === 1 && b.deadline >= now;
   const bountyRows = s.bounties
-    .map((b) => `<tr><td class="mono">${b.id}</td><td>${bountyTarget(b.target)}</td><td class="num">${fmtUnits(b.amount)} ETH</td><td>${fmtDate(new Date(b.deadline * 1000).toISOString())}</td><td>${BOUNTY_STATUS[b.status]}</td><td>${claimable(b) ? `<button class="btn btn-sm" type="button" data-claim="${b.id}" data-label="${esc(targetLabel(b.target))} · ${fmtUnits(b.amount)} ETH">Claim</button>` : ''}</td></tr>`)
+    .map((b) => `<tr><td class="mono">${b.id}</td><td>${bountyTarget(b.target)}</td><td class="num">${fmtUnits(b.amount)} ETH</td><td>${fmtDate(new Date(b.deadline * 1000).toISOString())}</td><td>${BOUNTY_STATUS[b.status]}</td><td>${claimable(b) ? `<button class="btn btn-sm" type="button" data-claim="${b.id}" data-repo="${esc(repoFor(repoMap, b.target))}" data-label="${esc(targetLabel(b.target))} · ${fmtUnits(b.amount)} ETH">Claim</button>` : ''}</td></tr>`)
     .join('');
   const claimRows = s.claims
-    .map((c) => `<tr><td class="mono">${c.id}</td><td class="mono">${c.bountyId}</td><td>${addrLink(c.solver)}</td><td class="num">${fmtUnits(c.stake, 18, 0)}</td><td>${CLAIM_STATUS[c.status]}</td></tr>`)
+    .map((c) => `<tr data-claim-row="${c.id}" data-bounty="${c.bountyId}" data-solver="${esc(c.solver)}" data-repo="${esc(bountyRepo(c.bountyId))}"><td class="mono">${c.id}</td><td class="mono">${c.bountyId}</td><td>${addrLink(c.solver)}</td><td data-pr>—</td><td data-rules><span class="muted">—</span></td><td class="num">${fmtUnits(c.stake, 18, 0)}</td><td>${CLAIM_STATUS[c.status]}</td></tr>`)
     .join('');
   return `
 <section class="wrap block" id="bounties">
@@ -48,7 +66,10 @@ async function bountyBoard() {
     <div><dt>Stake burned for spam</dt><dd>${fmtUnits(s.totalSlashed, 18, 0)}</dd></div>
   </dl>
   ${s.bounties.length ? `<table class="pkgs"><thead><tr><th>#</th><th>Target</th><th class="num">Bounty</th><th>Deadline</th><th>Status</th><th><span class="sr-only">Action</span></th></tr></thead><tbody>${bountyRows}</tbody></table>` : '<p class="muted">The first bounties are being funded.</p>'}
-  ${s.claims.length ? `<h3 class="h3">Claims</h3><table class="pkgs"><thead><tr><th>#</th><th>Bounty</th><th>Solver</th><th class="num">Stake</th><th>Verdict</th></tr></thead><tbody>${claimRows}</tbody></table>` : ''}
+  <h3 class="h3">What a claim needs</h3>
+  ${CLAIM_RULES}
+  <p class="small muted">The Claim button checks the first three on GitHub before anything is signed. A claim that fails them is marked rejected and the stake comes back.</p>
+  ${s.claims.length ? `<h3 class="h3">Claims</h3><table class="pkgs"><thead><tr><th>#</th><th>Bounty</th><th>Solver</th><th>Pull request</th><th>Rules</th><th class="num">Stake</th><th>Verdict</th></tr></thead><tbody>${claimRows}</tbody></table>` : ''}
   <p class="small muted">Claim asks for the pull request URL, then your wallet signs two transactions on ${CONFIG.chainName}: approve the stake, then claim. To fund a new bounty, open any package below and press Fund a fix under the finding. Each merged fix lowers your next stake by 10%, down to 25% of the base. Verdicts are recorded by the attester ${addrLink(s.attester)} with the GitHub URL they were read from.</p>
 </section>`;
 }
@@ -56,7 +77,7 @@ async function bountyBoard() {
 export async function targetsPage(env, url) {
   const pageNo = Math.max(1, parseInt(url.searchParams.get('page') || '1', 10) || 1);
   const per = 40;
-  const [{ total, rows }, board] = await Promise.all([fixTargets(env.DB, per, (pageNo - 1) * per), pageNo === 1 ? bountyBoard() : '']);
+  const [{ total, rows }, board] = await Promise.all([fixTargets(env.DB, per, (pageNo - 1) * per), pageNo === 1 ? bountyBoard(env.DB) : '']);
   const list = rows
     .map(
       (t, i) => `<li>
@@ -99,7 +120,7 @@ ${board}
     path: '/bounties',
     active: '/bounties',
     body,
-    scripts: board ? ['/bounty.js?v=1'] : [],
+    scripts: board ? ['/bounty.js?v=3'] : [],
   });
 }
 
@@ -282,6 +303,7 @@ score   = round(surface · (1 − share) + 100 · share)</code></pre>
 
 export function changelogPage() {
   const entries = [
+    ['2026-12-16', 'Claim checks', 'A bounty claim now has written rules: the pull request is in the package repository, opened after the bounty was funded, and names the claiming wallet in its description. The Claim button checks them on GitHub before anything is signed, and the claims table on /bounties shows the pull request, its author and which rules it meets.'],
     ['2026-12-16', 'SSH check', 'Enter a server on /ssh, as host, host:port or git@host:owner/repo: one read of the clear-text KEXINIT shows whether OpenSSH 10 gets mlkem768x25519-sha256, sntrup761x25519-sha512 or a classical method. A board of git hosts is re-checked every hour. Badge at /badge/ssh/<host>.svg, JSON at /api/ssh, MCP tool check_ssh.'],
     ['2026-12-15', 'Lockfile bumps', 'A lockfile scan compares each installed version with the release the index scored. Behind that release, the report says to bump and gives the indexed score. Already on it and under 80, it says there is no newer release and the fix is in the calling code. The same text comes back from MCP check_dependencies.'],
     ['2026-12-15', 'TLS badge and switches', 'Any checked domain has a README / site badge at /badge/tls/<domain>.svg. When a domain on the TLS board changes its key exchange and two probes in a row agree, the switch is recorded on /tls and /changes, and in JSON at /api/tls/changes.'],

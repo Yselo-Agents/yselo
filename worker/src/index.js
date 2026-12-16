@@ -12,6 +12,7 @@ import { changesPage, changesFeed, changesJson } from './pages/changes.js';
 import { tlsPage, tlsReport, tlsBadgeSvg, switchText } from './pages/tls.js';
 import { badgeVerdict, checkHost, normalizeHost, refreshBoard, tlsChanges } from './tls.js';
 import { sshPage, sshReport, sshBadgeSvg } from './pages/ssh.js';
+import { claimChecks, PR_RE, repoOf } from '../../core/claimcheck.mjs';
 import { checkSsh, normalizeSshTarget, refreshSshBoard, sshBadgeVerdict } from './ssh.js';
 
 const SCAN_LIMIT_PER_HOUR = 30;
@@ -86,6 +87,11 @@ async function route(request, env, ctx) {
     }
   }
 
+  if (method === 'GET' && path === '/claimcheck.mjs') {
+    // The browser runs the same rules as core/claimcheck.mjs: the Robinhood RPC refuses Worker addresses, so logs are read client-side.
+    const src = `const __name = (f) => f;\nexport const PR_RE = ${PR_RE};\nexport ${repoOf};\nexport ${claimChecks};\n`;
+    return new Response(src, { headers: { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'public, max-age=3600' } });
+  }
   if (method === 'GET' && path.startsWith('/badge/ssh/') && path.endsWith('.svg')) {
     const input = decodeURIComponent(path.slice(11, -4));
     const r = await sshBadgeVerdict(db, input, { allowProbe: async () => !(await rateLimited(env, request)), waitUntil: (p) => ctx.waitUntil(p) }).catch(() => null);
