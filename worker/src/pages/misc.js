@@ -68,7 +68,7 @@ async function bountyBoard(db) {
   ${s.bounties.length ? `<table class="pkgs"><thead><tr><th>#</th><th>Target</th><th class="num">Bounty</th><th>Deadline</th><th>Status</th><th><span class="sr-only">Action</span></th></tr></thead><tbody>${bountyRows}</tbody></table>` : '<p class="muted">The first bounties are being funded.</p>'}
   <h3 class="h3">What a claim needs</h3>
   ${CLAIM_RULES}
-  <p class="small muted">The Claim button checks the first three on GitHub before anything is signed. A claim that fails them is marked rejected and the stake comes back.</p>
+  <p class="small muted">The Claim button checks the first three on GitHub before anything is signed. A claim that fails them is marked rejected and the stake comes back. A fabricated pull request, such as an unrelated change in the solver's own repository presented as the fix, is marked spam and its stake goes to 0x…dEaD.</p>
   ${s.claims.length ? `<h3 class="h3">Claims</h3><table class="pkgs"><thead><tr><th>#</th><th>Bounty</th><th>Solver</th><th>Pull request</th><th>Rules</th><th class="num">Stake</th><th>Verdict</th></tr></thead><tbody>${claimRows}</tbody></table>` : ''}
   <p class="small muted">Claim asks for the pull request URL, then your wallet signs two transactions on ${CONFIG.chainName}: approve the stake, then claim. To fund a new bounty, open any package below and press Fund a fix under the finding. Each merged fix lowers your next stake by 10%, down to 25% of the base. Verdicts are recorded by the attester ${addrLink(s.attester)} with the GitHub URL they were read from.</p>
 </section>`;
