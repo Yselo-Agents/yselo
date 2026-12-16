@@ -206,6 +206,7 @@ claude mcp add --transport http yselo https://yselo.com/mcp</code></pre>
         <tr><th scope="row"><code>migration_guide</code></th><td>The post-quantum path for one rule, with runnable hybrid fix code in JavaScript, Go, Python or OpenSSL.</td></tr>
         <tr><th scope="row"><code>fix_targets</code></th><td>Fixes with the most reach across npm.</td></tr>
         <tr><th scope="row"><code>check_tls</code></th><td>Whether a domain negotiates X25519MLKEM768 with current browsers.</td></tr>
+        <tr><th scope="row"><code>check_ssh</code></th><td>Whether an SSH server, such as a git host, offers mlkem768x25519-sha256 or sntrup761x25519-sha512.</td></tr>
         <tr><th scope="row"><code>recent_changes</code></th><td>Releases that moved their score in the last days.</td></tr>
         <tr><th scope="row"><code>list_bounties</code></th><td>Open ETH bounties on ${CONFIG.chainName}.</td></tr>
       </tbody></table>
@@ -281,6 +282,7 @@ score   = round(surface · (1 − share) + 100 · share)</code></pre>
 
 export function changelogPage() {
   const entries = [
+    ['2026-12-16', 'SSH check', 'Enter a server on /ssh, as host, host:port or git@host:owner/repo: one read of the clear-text KEXINIT shows whether OpenSSH 10 gets mlkem768x25519-sha256, sntrup761x25519-sha512 or a classical method. A board of git hosts is re-checked every hour. Badge at /badge/ssh/<host>.svg, JSON at /api/ssh, MCP tool check_ssh.'],
     ['2026-12-15', 'Lockfile bumps', 'A lockfile scan compares each installed version with the release the index scored. Behind that release, the report says to bump and gives the indexed score. Already on it and under 80, it says there is no newer release and the fix is in the calling code. The same text comes back from MCP check_dependencies.'],
     ['2026-12-15', 'TLS badge and switches', 'Any checked domain has a README / site badge at /badge/tls/<domain>.svg. When a domain on the TLS board changes its key exchange and two probes in a row agree, the switch is recorded on /tls and /changes, and in JSON at /api/tls/changes.'],
     ['2026-12-15', 'TLS check', 'Enter a domain on /tls: two TLS 1.3 ClientHello probes show whether a current browser gets X25519MLKEM768, whether the server accepts it at all, or whether it is classical only. A board of exchanges, wallets, RPCs, banks and developer services is re-checked every hour. JSON at /api/tls, MCP tool check_tls.'],

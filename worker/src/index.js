@@ -11,6 +11,8 @@ import { mcp } from './mcp.js';
 import { changesPage, changesFeed, changesJson } from './pages/changes.js';
 import { tlsPage, tlsReport, tlsBadgeSvg, switchText } from './pages/tls.js';
 import { badgeVerdict, checkHost, normalizeHost, refreshBoard, tlsChanges } from './tls.js';
+import { sshPage, sshReport, sshBadgeSvg } from './pages/ssh.js';
+import { checkSsh, normalizeSshTarget, refreshSshBoard, sshBadgeVerdict } from './ssh.js';
 
 const SCAN_LIMIT_PER_HOUR = 30;
 
@@ -81,6 +83,27 @@ async function route(request, env, ctx) {
       const msg = e instanceof InputError ? e.message : 'The check could not finish. Try again in a minute.';
       if (api) return json({ error: msg }, 400);
       return html(await tlsPage(env, { value: String(input || ''), error: msg }), 400);
+    }
+  }
+
+  if (method === 'GET' && path.startsWith('/badge/ssh/') && path.endsWith('.svg')) {
+    const input = decodeURIComponent(path.slice(11, -4));
+    const r = await sshBadgeVerdict(db, input, { allowProbe: async () => !(await rateLimited(env, request)), waitUntil: (p) => ctx.waitUntil(p) }).catch(() => null);
+    return new Response(sshBadgeSvg(input, r?.verdict), { headers: { 'content-type': 'image/svg+xml', 'cache-control': 'public, max-age=3600' } });
+  }
+  if (method === 'GET' && (path === '/ssh' || path.startsWith('/ssh/') || path === '/api/ssh')) {
+    const api = path === '/api/ssh';
+    const input = path.startsWith('/ssh/') ? decodeURIComponent(path.slice(5)) : url.searchParams.get('host');
+    if (!api && !input) return html(await sshPage(env));
+    try {
+      const target = normalizeSshTarget(input);
+      if (path === '/ssh') return Response.redirect(`${url.origin}/ssh/${target}`, 303);
+      const r = await checkSsh(db, target, { fresh: url.searchParams.has('fresh'), allowProbe: async () => !(await rateLimited(env, request)) });
+      return api ? json(r, 200, { 'access-control-allow-origin': '*' }) : html(sshReport(r));
+    } catch (e) {
+      const msg = e instanceof InputError ? e.message : 'The check could not finish. Try again in a minute.';
+      if (api) return json({ error: msg }, 400);
+      return html(await sshPage(env, { value: String(input || ''), error: msg }), 400);
     }
   }
 
@@ -177,7 +200,7 @@ async function route(request, env, ctx) {
   if (path === '/robots.txt') return new Response('User-agent: *\nAllow: /\nSitemap: https://yselo.com/sitemap.xml\n');
   if (path === '/sitemap.xml') {
     const { results } = await db.prepare('SELECT name FROM packages ORDER BY rank').all();
-    const urls = ['/', '/index', '/scan', '/bounties', '/changes', '/tls', '/docs', '/article', '/methodology', '/changelog', '/token', ...results.map((r) => `/p/npm/${r.name.split('/').map(encodeURIComponent).join('/')}`)];
+    const urls = ['/', '/index', '/scan', '/bounties', '/changes', '/tls', '/ssh', '/docs', '/article', '/methodology', '/changelog', '/token', ...results.map((r) => `/p/npm/${r.name.split('/').map(encodeURIComponent).join('/')}`)];
     return new Response(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map((u) => `<url><loc>https://yselo.com${u}</loc></url>`).join('')}</urlset>`, { headers: { 'content-type': 'application/xml' } });
   }
 
@@ -195,6 +218,6 @@ export default {
   },
   async scheduled(event, env, ctx) {
     if (event.cron === '5 0 * * *') ctx.waitUntil(rollupDay(env.DB));
-    else ctx.waitUntil(Promise.all([refreshPackages(env.DB, 20), refreshBoard(env.DB, 12)]));
+    else ctx.waitUntil(Promise.all([refreshPackages(env.DB, 20), refreshBoard(env.DB, 12), refreshSshBoard(env.DB, 8)]));
   },
 };

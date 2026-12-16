@@ -9,6 +9,8 @@ import { pkgPath } from './lib.js';
 import { changesJson } from './pages/changes.js';
 import { VERDICT } from './pages/tls.js';
 import { checkHost } from './tls.js';
+import { SSH_VERDICT } from './pages/ssh.js';
+import { checkSsh } from './ssh.js';
 
 const SITE = 'https://yselo.com';
 const VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05'];
@@ -64,6 +66,12 @@ const TOOLS = [
     title: 'Post-quantum TLS check',
     description: 'Connects to a domain on port 443 the way a current browser does and reports whether the server negotiates the hybrid post-quantum key exchange X25519MLKEM768, accepts it only when it is the sole offer, or uses classical X25519 / P-256 only.',
     inputSchema: { type: 'object', properties: { host: { type: 'string', description: 'Domain, e.g. github.com' } }, required: ['host'] },
+  },
+  {
+    name: 'check_ssh',
+    title: 'Post-quantum SSH check',
+    description: 'Reads the key exchange methods an SSH server offers before login and reports what an OpenSSH 10 client gets: mlkem768x25519-sha256 (ML-KEM hybrid), sntrup761x25519-sha512 (NTRU Prime hybrid) or classical only. Accepts host, host:port or git@host:owner/repo.',
+    inputSchema: { type: 'object', properties: { host: { type: 'string', description: 'SSH server, e.g. github.com, git@gitlab.com:owner/repo.git or example.com:2222' } }, required: ['host'] },
   },
   {
     name: 'recent_changes',
@@ -177,6 +185,16 @@ const handlers = {
       `${r.host}: ${VERDICT[r.verdict][0]}. ${VERDICT[r.verdict][1]}`,
       `Key exchange a browser gets: ${r.preferred || 'none'}. Accepts X25519MLKEM768 alone: ${r.pqAccepted ? 'yes' : 'no'}. Protocol: ${r.version || 'unknown'}.${r.alert ? ` Server answer: ${r.alert}.` : ''}${r.via === 'cloudflare' ? ' Served through Cloudflare; verdict from the Cloudflare edge, not a direct probe.' : ''}`,
       `Checked ${r.checkedAt}. Report: ${SITE}/tls/${r.host}`,
+    ].join('\n');
+  },
+
+  async check_ssh(env, { host }, ctx) {
+    const r = await checkSsh(env.DB, host, { allowProbe: async () => !(await ctx.limited()) });
+    if (r.verdict === 'failed') return `${r.target}: no SSH answer (${r.error}).`;
+    return [
+      `${r.target}: ${SSH_VERDICT[r.verdict][0]}. ${SSH_VERDICT[r.verdict][1]}`,
+      `Key exchange OpenSSH 10 gets: ${r.chosen || 'none'}. Post-quantum methods offered: ${r.pq.join(', ') || 'none'}. Server: ${r.banner}.`,
+      `Checked ${r.checkedAt}. Report: ${SITE}/ssh/${r.target}`,
     ].join('\n');
   },
 
