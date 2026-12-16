@@ -54,7 +54,7 @@ export const RULES = [
   { id: 'pq-slhdsa', family: 'pq', title: 'SLH-DSA (FIPS 205)', severity: 'pq', path: '',
     re: /\bslh_?dsa\b|SLH-DSA|\bslhDsa\w*|\bsphincs\b/gi },
   { id: 'pq-mlkem', family: 'pq', title: 'ML-KEM (FIPS 203) / hybrid KEM', severity: 'pq', path: '',
-    re: /\bml_?kem(?:512|768|1024)\b|ML-KEM-(?:512|768|1024)|\bmlKem(?:512|768|1024)?\b|X25519MLKEM768|\bkyber(?:512|768|1024)?\b/gi },
+    re: /\bml_?kem(?:512|768|1024)(?:_?(?:x25519|p256|p384))?\b|\bx_?wing\b|ML-KEM-(?:512|768|1024)|\bmlKem(?:512|768|1024)?\b|X25519MLKEM768|\bkyber(?:512|768|1024)?\b/gi },
   { id: 'pq-falcon', family: 'pq', title: 'Falcon / FN-DSA', severity: 'pq', path: '',
     re: /\bfalcon(?:512|1024)\b|\bFN-DSA\b/gi },
   { id: 'pq-lib', family: 'pq', title: 'Post-quantum library import', severity: 'pq', path: '',
