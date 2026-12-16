@@ -1,7 +1,6 @@
-import crypto from 'node:crypto';
+import { ml_kem768_x25519 } from '@noble/post-quantum/hybrid.js';
 
 export function sessionKey(peerPublicKey) {
-  const ecdh = crypto.createECDH('prime256v1');
-  ecdh.generateKeys();
-  return ecdh.computeSecret(peerPublicKey);
+  const { cipherText, sharedSecret } = ml_kem768_x25519.encapsulate(peerPublicKey);
+  return { cipherText, sharedSecret };
 }
