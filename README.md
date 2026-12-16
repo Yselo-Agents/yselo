@@ -15,11 +15,22 @@ npx yselo-cli --min-score 50 --sarif yselo.sarif
 
 ```yaml
 # .github/workflows/pq.yml
-- uses: Yselo-Agents/yselo@v0
-  with:
-    min-score: 50
-    upload-sarif: true
+on: [push, pull_request]
+permissions:
+  contents: read
+  pull-requests: write   # pull request comment
+jobs:
+  yselo:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: Yselo-Agents/yselo@v0
+        with:
+          min-score: 50
+          upload-sarif: true
 ```
+
+On pull requests the Action keeps one comment up to date: score before and after, each classical signature, key exchange, JWT or certificate the change adds with a link to the line, and what it removes.
 
 MCP server for Cursor, Claude Code and other agents, no key:
 
@@ -43,7 +54,7 @@ HTTP API (no key): [yselo.com/docs](https://yselo.com/docs#api).
 |---|---|
 | `core/` | Rule set, scanner and streaming tar.gz reader. Shared by the CLI, the crawler and the Worker. |
 | `cli/` | The `yselo` npm package. No dependencies. |
-| `action.yml` | GitHub Action: score, job summary, optional SARIF upload, fail below `min-score`. |
+| `action.yml` | GitHub Action: score, job summary, pull request comment, optional SARIF upload, fail below `min-score`. |
 | `crawler/` | Builds the npm index: candidate search, tarball scan, dependency graph, snapshot. |
 | `worker/` | Cloudflare Worker + D1 behind yselo.com: pages, API, repo and lockfile scans, badges, CycloneDX CBOM, 15-minute rescans and daily history. |
 | `contracts/` | `YseloBounties` for Robinhood Chain, with tests. |
