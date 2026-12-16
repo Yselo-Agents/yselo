@@ -204,11 +204,21 @@ npx yselo-cli --lockfile package-lock.json
 npx yselo-cli --min-score 50 --sarif yselo.sarif   # CI: exit 1 below 50</code></pre>
     </section>` : ''}
     ${gh ? `<section id="action"><h2>GitHub Action</h2>
-      <pre><code>- uses: Yselo-Agents/yselo@v0
-  with:
-    min-score: 50          # fail the job below this score
-    upload-sarif: true     # findings in the Security tab</code></pre>
-      <p>The step writes the score to the job summary and exposes it as <code>steps.&lt;id&gt;.outputs.score</code>. Source: <a href="${esc(gh)}" rel="noopener">${esc(gh.replace('https://', ''))}</a>.</p>
+      <pre><code>on: [push, pull_request]
+permissions:
+  contents: read
+  pull-requests: write     # for the pull request comment
+jobs:
+  yselo:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: Yselo-Agents/yselo@v0
+        with:
+          min-score: 50          # fail the job below this score
+          upload-sarif: true     # findings in the Security tab</code></pre>
+      <p>On a pull request the step keeps one comment up to date: the readiness score before and after, every classical signature, key exchange, JWT or certificate the change adds with a link to the line and its migration path, and what it removes. A pull request that changes no cryptography gets no comment. Set <code>comment: false</code> to turn it off. Pull requests from forks get a read-only token, so the same report goes to the job summary.</p>
+      <p>The step also writes the score to the job summary and exposes it as <code>steps.&lt;id&gt;.outputs.score</code>. Source: <a href="${esc(gh)}" rel="noopener">${esc(gh.replace('https://', ''))}</a>.</p>
     </section>` : ''}
     <section id="mcp"><h2>MCP server for AI agents</h2>
       <p>Cursor, Claude Code, VS Code and any other MCP client can call Yselo directly. Ask the agent to check a repository, a package or the project's lockfile for quantum-vulnerable cryptography, and it gets every finding with file, line and migration path.</p>
@@ -303,6 +313,7 @@ score   = round(surface · (1 − share) + 100 · share)</code></pre>
 
 export function changelogPage() {
   const entries = [
+    ['2026-12-16', 'Pull request comments', 'The GitHub Action Yselo-Agents/yselo@v0 now comments on pull requests: readiness score before and after, each classical signature, key exchange, JWT or certificate the change adds with a link to the line and its migration path, and what it removes. One comment, updated on every push; none when the cryptography does not change.'],
     ['2026-12-16', 'Claim checks', 'A bounty claim now has written rules: the pull request is in the package repository, opened after the bounty was funded, and names the claiming wallet in its description. The Claim button checks them on GitHub before anything is signed, and the claims table on /bounties shows the pull request, its author and which rules it meets.'],
     ['2026-12-16', 'SSH check', 'Enter a server on /ssh, as host, host:port or git@host:owner/repo: one read of the clear-text KEXINIT shows whether OpenSSH 10 gets mlkem768x25519-sha256, sntrup761x25519-sha512 or a classical method. A board of git hosts is re-checked every hour. Badge at /badge/ssh/<host>.svg, JSON at /api/ssh, MCP tool check_ssh.'],
     ['2026-12-15', 'Lockfile bumps', 'A lockfile scan compares each installed version with the release the index scored. Behind that release, the report says to bump and gives the indexed score. Already on it and under 80, it says there is no newer release and the fix is in the calling code. The same text comes back from MCP check_dependencies.'],

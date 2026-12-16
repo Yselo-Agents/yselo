@@ -18,6 +18,12 @@ inputs:
   upload-sarif:
     description: Upload the SARIF file to GitHub code scanning (needs security-events write permission)
     default: "false"
+  comment:
+    description: On pull requests, keep one comment with the score before and after and the cryptography the PR adds or removes (needs pull-requests write permission)
+    default: "true"
+  github-token:
+    description: Token for the pull request comment
+    default: ${{ github.token }}
 
 outputs:
   score:
@@ -47,6 +53,15 @@ runs:
           echo "::error::Yselo score $score is below min-score $INPUT_MIN"
           exit 1
         fi
+    - if: ${{ inputs.comment == 'true' && github.event_name == 'pull_request' }}
+      shell: bash
+      env:
+        INPUT_PATH: ${{ inputs.path }}
+        GITHUB_TOKEN: ${{ inputs.github-token }}
+        BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        PR_NUMBER: ${{ github.event.pull_request.number }}
+      run: node "$GITHUB_ACTION_PATH/cli/bin/pr-comment.mjs" "$INPUT_PATH"
     - if: ${{ inputs.upload-sarif == 'true' }}
       uses: github/codeql-action/upload-sarif@v3
       with:
