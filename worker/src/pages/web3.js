@@ -30,13 +30,13 @@ const move = (r) => {
 };
 
 const row = (r) => {
-  if (!r.at) return `<tr><td><a class="pkg" href="https://github.com/${esc(r.repo)}" rel="noopener">${esc(r.name)}</a><br><span class="small muted mono">${esc(r.repo)}</span></td><td class="num">—</td><td colspan="2"><span class="verdict v-none">Queued</span></td><td class="num">—</td></tr>`;
+  if (!r.at) return `<tr><td><a class="pkg" href="https://github.com/${esc(r.repo)}" rel="noopener">${esc(r.name)}</a><br><span class="small muted mono">${esc(r.repo)}</span></td><td class="num">—</td><td class="muted">—</td><td><span class="verdict v-none">Queued</span></td><td class="num">—</td></tr>`;
   const s = surface(r.findings);
   const pq = pqOf(r.findings);
   return `<tr>
   <td><a class="pkg" href="/scan/${esc(r.scan_id)}">${esc(r.name)}</a><br><span class="small muted mono">${esc(r.repo)}</span></td>
   <td class="num"><b>${r.score ?? '—'}</b>${move(r)}</td>
-  <td>${s.length ? s.slice(0, 3).map(([l, n]) => `<span class="w3-fam">${esc(l)} <span class="muted">${fmtInt(n)}</span></span>`).join(' ') : '<span class="muted">No matches</span>'}${r.truncated ? '<br><span class="small muted">first 3,000 files read</span>' : ''}</td>
+  <td>${s.length ? s.slice(0, 3).map(([l, n]) => `<span class="w3-fam">${esc(l)} <span class="muted">${fmtInt(n)}</span></span>`).join(' ') : '<span class="muted">No matches</span>'}${r.truncated ? '<br><span class="small muted">partial: size limit reached</span>' : ''}</td>
   <td>${pq.length ? pq.map((f) => `<span class="verdict v-hybrid" title="${esc(TITLE[f.rule] || f.rule)}">${esc(PQ_SHORT[f.rule] || f.rule)}</span>`).join(' ') : '<span class="muted">None found</span>'}</td>
   <td class="num">${ago(r.at)}</td>
 </tr>`;
