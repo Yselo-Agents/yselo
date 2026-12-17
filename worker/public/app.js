@@ -11,6 +11,7 @@
   const RULES = {
     'kex-ecdh': 'ECDH / X25519 key agreement', 'kex-rsa': 'RSA encryption', 'sig-node': 'Node crypto sign / verify',
     'sig-keygen': 'Classical key generation', 'sig-webcrypto': 'WebCrypto ECDSA / RSA / Ed25519', 'sig-curves': 'Elliptic-curve library', 'sig-go-py': 'Go / Python signing', 'kex-go-py': 'Go / Python key exchange',
+    'sig-rust': 'Rust signing', 'kex-rust': 'Rust key exchange', 'sig-bls': 'BLS12-381',
     'jwt-ec': 'JWT ECDSA', 'jwt-rsa': 'JWT RSA', 'jwt-eddsa': 'JWT EdDSA', 'evm-ecrecover': 'ecrecover / recovery',
     'evm-712': 'EIP-712 signing', 'evm-permit': 'Permit signatures', 'evm-sign': 'Wallet signing', 'cert-curve': 'P-256 / P-384 certificates',
   };

@@ -215,6 +215,11 @@ td.num, th.num { text-align: right; padding-right: 20px; }
 .tls-board td, .tls-board th { padding: 9px 12px 9px 0; border-bottom: 1px solid var(--rule); text-align: left; }
 .tls-board th.num, .tls-board td.num { text-align: right; padding-right: 0; }
 .tls-board td.mono { font-size: 13.5px; color: var(--ink-2); }
+.w3-board td { vertical-align: top; }
+.w3-board .verdict { font-size: 11.5px; padding: 2px 6px; margin: 0 2px 2px 0; }
+.w3-fam { display: inline-block; font: 12.5px var(--mono); color: var(--ink-2); margin: 0 10px 2px 0; white-space: nowrap; }
+.w3-board .up { color: var(--merge); }
+.w3-board .down { color: var(--alert); }
 .tls-switches .verdict { font-size: 11.5px; padding: 2px 6px; }
 .advice { color: var(--ink-2); font-size: 14.5px; max-width: 62ch; }
 .act { font: 500 12px var(--mono); margin-right: 6px; }

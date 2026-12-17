@@ -2,6 +2,7 @@ const SIG_PATH = 'Hybrid signature: keep the classical scheme and add ML-DSA-65 
 const KEX_PATH = 'Hybrid key agreement: X25519MLKEM768 (ML-KEM-768, FIPS 203). Traffic recorded today can be decrypted later, so this goes first.';
 const JWT_PATH = 'Add an ML-DSA JOSE algorithm next to the classical one (draft-ietf-cose-dilithium) and keep an explicit alg allow-list.';
 const EVM_PATH = 'No drop-in post-quantum path on EVM yet. Put signing behind an interface, prefer smart-account validation (ERC-4337 / EIP-7702) that can swap schemes, and rotate keys whose public key is already onchain.';
+const BLS_PATH = 'Protocol-level: pairing-based BLS has no standard post-quantum replacement with the same aggregation. Ethereum research proposes hash-based signatures for consensus; keep key handling behind an interface so the scheme can change.';
 const CERT_PATH = 'Plan ML-DSA or composite certificates; Chrome stops trusting ECDSA P-256 CA keys from 2027-03-15.';
 
 export const FAMILIES = {
@@ -32,6 +33,12 @@ export const RULES = [
     re: /\becdsa\.(?:Sign|SignASN1|GenerateKey|Verify|VerifyASN1)\s*\(|\brsa\.(?:SignPKCS1v15|SignPSS|GenerateKey|VerifyPKCS1v15|VerifyPSS|generate_private_key)\s*\(|\bed25519\.(?:Sign|GenerateKey|Verify)\s*\(|\bec\.(?:ECDSA|generate_private_key)\s*\(|\bEd25519PrivateKey\.generate\s*\(|\bSigningKey\.generate\s*\(|\bcrypto\.Sign\s*\(|\bsecp256k1\.Sign\s*\(/g },
   { id: 'kex-go-py', family: 'kex', title: 'Go / Python ECDH, X25519 and RSA-OAEP', severity: 'critical', path: KEX_PATH,
     re: /\becdh\.(?:P256|P384|P521|X25519)\s*\(\s*\)|\brsa\.EncryptOAEP\s*\(|\bX25519PrivateKey\.generate\s*\(|\bec\.ECDH\s*\(|\bpadding\.OAEP\s*\(/g },
+  { id: 'sig-rust', family: 'sig', title: 'Rust ECDSA, Ed25519 and RSA crates', severity: 'high', path: SIG_PATH,
+    re: /\bed25519_dalek::|\b(?:k256|p256|p384)::ecdsa\b|\bsecp256k1::(?:Secp256k1|SecretKey|ecdsa|Message)\b|\blibsecp256k1::|\brsa::(?:RsaPrivateKey|Pkcs1v15Sign|pss|pkcs1v15)\b|\bring::signature\b|\bsolana_(?:sdk::signature|signer|keypair)\b/g },
+  { id: 'kex-rust', family: 'kex', title: 'Rust X25519 and ECDH crates', severity: 'critical', path: KEX_PATH,
+    re: /\bx25519_dalek::|\bring::agreement\b|\b(?:k256|p256|p384)::ecdh\b/g },
+  { id: 'sig-bls', family: 'sig', title: 'BLS12-381 signatures and pairings', severity: 'high', path: BLS_PATH,
+    re: /@noble\/curves\/bls12-381|\bbls12_?381\b|\bBLS12-381\b|\bblst::|\bblst\.(?:SecretKey|PublicKey|Signature|P1|P2)\b|\bbls\.(?:Sign|Verify|AggregateVerify|FastAggregateVerify|SecretKeyFromBytes|PublicKeyFromBytes|SignatureFromBytes|AggregateSignatures|NewAggregatePubkey|RandKey)\s*\(|\buse\s+bls::|\bbls::(?:SecretKey|PublicKey|Signature|AggregateSignature|Keypair)\b/gi },
   { id: 'jwt-ec', family: 'jwt', title: 'JWT ECDSA (ES256 / ES256K / ES384 / ES512)', severity: 'medium', path: JWT_PATH,
     re: /['"`](?:ES256K?|ES384|ES512)['"`]/g },
   { id: 'jwt-rsa', family: 'jwt', title: 'JWT RSA (RS* / PS*)', severity: 'medium', path: JWT_PATH,
@@ -39,7 +46,7 @@ export const RULES = [
   { id: 'jwt-eddsa', family: 'jwt', title: 'JWT EdDSA', severity: 'medium', path: JWT_PATH,
     re: /['"`](?:EdDSA|Ed25519)['"`]\s*[,:)\]]/g },
   { id: 'evm-ecrecover', family: 'evm', title: 'ecrecover / signature recovery', severity: 'high', path: EVM_PATH,
-    re: /\becrecover\s*\(|\brecoverAddress\s*\(|\brecoverMessageAddress\s*\(|\brecoverTypedDataAddress\s*\(|\brecoverPublicKey\s*\(/g },
+    re: /\becrecover\s*\(|\brecoverAddress\s*\(|\brecoverMessageAddress\s*\(|\brecoverTypedDataAddress\s*\(|\brecoverPublicKey\s*\(|\brecover_signer(?:_unchecked)?\s*\(|\bcrypto\.(?:Ecrecover|SigToPub)\s*\(/g },
   { id: 'evm-712', family: 'evm', title: 'EIP-712 typed-data signing', severity: 'high', path: EVM_PATH,
     re: /\beth_signTypedData(?:_v[34])?\b|\b_?signTypedData\s*\(|['"`]EIP712Domain['"`]/g },
   { id: 'evm-permit', family: 'evm', title: 'Permit / gasless approval signatures', severity: 'high', path: EVM_PATH,

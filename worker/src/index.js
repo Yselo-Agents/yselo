@@ -14,6 +14,8 @@ import { badgeVerdict, checkHost, normalizeHost, refreshBoard, tlsChanges } from
 import { sshPage, sshReport, sshBadgeSvg } from './pages/ssh.js';
 import { claimChecks, PR_RE, repoOf } from '../../core/claimcheck.mjs';
 import { checkSsh, normalizeSshTarget, refreshSshBoard, sshBadgeVerdict } from './ssh.js';
+import { web3Page, web3Json } from './pages/web3.js';
+import { refreshWeb3Board } from './web3-board.js';
 
 const SCAN_LIMIT_PER_HOUR = 30;
 
@@ -87,6 +89,8 @@ async function route(request, env, ctx) {
     }
   }
 
+  if (method === 'GET' && path === '/web3') return html(await web3Page(env), 200, { 'cache-control': 'public, max-age=300' });
+  if (method === 'GET' && path === '/api/web3') return json(await web3Json(env), 200, { 'access-control-allow-origin': '*', 'cache-control': 'public, max-age=300' });
   if (method === 'GET' && path === '/claimcheck.mjs') {
     // The browser runs the same rules as core/claimcheck.mjs: the Robinhood RPC refuses Worker addresses, so logs are read client-side.
     const src = `const __name = (f) => f;\nexport const PR_RE = ${PR_RE};\nexport ${repoOf};\nexport ${claimChecks};\n`;
@@ -206,7 +210,7 @@ async function route(request, env, ctx) {
   if (path === '/robots.txt') return new Response('User-agent: *\nAllow: /\nSitemap: https://yselo.com/sitemap.xml\n');
   if (path === '/sitemap.xml') {
     const { results } = await db.prepare('SELECT name FROM packages ORDER BY rank').all();
-    const urls = ['/', '/index', '/scan', '/bounties', '/changes', '/tls', '/ssh', '/docs', '/article', '/methodology', '/changelog', '/token', ...results.map((r) => `/p/npm/${r.name.split('/').map(encodeURIComponent).join('/')}`)];
+    const urls = ['/', '/index', '/scan', '/bounties', '/changes', '/tls', '/ssh', '/web3', '/docs', '/article', '/methodology', '/changelog', '/token', ...results.map((r) => `/p/npm/${r.name.split('/').map(encodeURIComponent).join('/')}`)];
     return new Response(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map((u) => `<url><loc>https://yselo.com${u}</loc></url>`).join('')}</urlset>`, { headers: { 'content-type': 'application/xml' } });
   }
 
@@ -224,6 +228,6 @@ export default {
   },
   async scheduled(event, env, ctx) {
     if (event.cron === '5 0 * * *') ctx.waitUntil(rollupDay(env.DB));
-    else ctx.waitUntil(Promise.all([refreshPackages(env.DB, 20), refreshBoard(env.DB, 12), refreshSshBoard(env.DB, 8)]));
+    else ctx.waitUntil(Promise.all([refreshPackages(env.DB, 20), refreshBoard(env.DB, 12), refreshSshBoard(env.DB, 8), refreshWeb3Board(env.DB, 2)]));
   },
 };
